@@ -9,7 +9,9 @@
   --text: #1c2030;
   --muted: #5c6480;
   --border: #d5dae7;
-  --accent: #3b6ef5;
+  --accent: #596b33;
+  --accent-ink: #ffffff;
+  --warm: var(--accent);
   --hover: #e7ecf9;
   --btn: #ffffff;
   --btn-hover: #eef0f6;
@@ -23,7 +25,8 @@ html[data-theme="dark"] {
   --text: #ececf1;
   --muted: #9aa0b4;
   --border: #2a2a33;
-  --accent: #5b86f5;
+  --accent: #a7b878;
+  --accent-ink: #18220f;
   --hover: #1e1e26;
   --btn: #1c1c22;
   --btn-hover: #26262e;
@@ -31,6 +34,14 @@ html[data-theme="dark"] {
 
 * {
   box-sizing: border-box;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 body {
@@ -72,7 +83,7 @@ header h1 {
 .byline {
   margin: 0 0 8px;
   font-size: 13px;
-  color: var(--active-note, var(--accent));
+  color: var(--accent);
   font-weight: 600;
   letter-spacing: .3px;
 }
@@ -101,7 +112,7 @@ header p {
 
 .toolbar {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 20px;
   align-items: center;
@@ -120,18 +131,18 @@ header p {
 .controls {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 20px;
 }
 
 .ctl-row {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   flex-wrap: wrap;
 }
 
 .ctl-row+.ctl-row {
-  padding-top: 14px;
+  padding-top: 20px;
   border-top: 1px solid var(--border);
 }
 
@@ -147,8 +158,19 @@ header p {
 .ctl-group {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 12px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+#rootNote {
+  flex: 1 1 112px;
+}
+
+#explorerType,
+#explorerDef {
+  flex: 1 1 180px;
 }
 
 .ctl-color {
@@ -161,13 +183,27 @@ header p {
 
 button {
   font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  max-width: 100%;
   cursor: pointer;
   border: 1px solid var(--border);
   background: var(--btn);
   color: var(--text);
-  padding: 9px 14px;
+  padding: 10px 14px;
   border-radius: 10px;
-  transition: transform .12s, box-shadow .15s, background .15s, border-color .15s;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+  transition: transform .12s, box-shadow .15s;
 }
 
 button:hover:not(:disabled) {
@@ -190,40 +226,131 @@ button:disabled {
 button.primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #ffffff;
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
-button.primary:hover {
-  filter: brightness(1.08);
+button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
+  filter: brightness(1.05);
 }
 
 button.active {
-  background: var(--active-note, var(--accent));
-  border-color: var(--active-note, var(--accent));
-  color: var(--active-note-text, #ffffff);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
-  box-shadow: 0 2px 10px color-mix(in srgb, var(--active-note, var(--accent)) 45%, transparent);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
-button.active:hover {
-  background: var(--active-note, var(--accent));
+button.active:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--accent-ink);
   filter: brightness(1.05);
 }
 
 select {
   font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.25;
+  letter-spacing: 0;
+  min-width: 0;
+  min-height: 44px;
+  max-width: 100%;
   cursor: pointer;
   border: 1px solid var(--border);
   background: var(--btn);
   color: var(--text);
-  padding: 8px 10px;
+  padding: 10px 14px;
   border-radius: 10px;
   transition: border-color .15s, box-shadow .15s;
 }
 
 select:hover {
   border-color: var(--accent);
+}
+
+select:disabled {
+  opacity: .4;
+  cursor: not-allowed;
+}
+
+select option {
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+}
+
+select option:checked {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  select::picker-icon {
+    margin-inline-start: auto;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  select:open {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  ::picker(select) {
+    box-sizing: border-box;
+    inline-size: anchor-size(width);
+    max-inline-size: calc(100vw - 24px);
+    overflow: auto;
+    scrollbar-width: none;
+    margin-block: 8px;
+    padding: 6px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, .25);
+  }
+
+  select option {
+    display: flex;
+    align-items: center;
+    min-block-size: 44px;
+    margin-block: 2px;
+    padding: 10px 12px;
+    border-radius: 6px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  select option::checkmark {
+    display: none;
+  }
+
+  select option:is(:hover, :focus, :checked) {
+    outline: none;
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
 }
 
 select:focus-visible,
@@ -355,7 +482,7 @@ input[type="color"] {
   appearance: none;
   border: none;
   width: 44px;
-  height: 34px;
+  height: 44px;
   border-radius: 8px;
   background: none;
   cursor: pointer;
@@ -373,6 +500,7 @@ input[type="color"]::-webkit-color-swatch {
 
 input[type="text"].hex {
   width: 100px;
+  min-height: 44px;
   font: inherit;
   background: var(--panel);
   color: var(--text);
@@ -388,7 +516,9 @@ input[type="text"].hex {
 }
 
 .move button {
-  padding: 4px 9px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
 }
 
 textarea {
@@ -450,67 +580,28 @@ footer {
 
 .view-toggle {
   display: flex;
-  gap: 6px;
-}
-
-.view-toggle .viewbtn {
-  padding: 7px 12px;
-  font-size: 13px;
-}
-
-.colorbtn,
-.rangebtn {
-  padding: 7px 12px;
-  font-size: 13px;
-}
-
-.togglebtn {
-  padding: 7px 12px;
-  font-size: 13px;
-}
-
-#rootNote,
-#explorerType,
-#explorerDef {
-  padding: 7px 12px;
-  font-size: 13px;
-  height: 34px;
-  line-height: 1.2;
-  border-radius: 10px;
-}
-
-.toolbar .colorbtn,
-.toolbar .togglebtn,
-.toolbar .rangebtn,
-.toolbar .viewbtn {
-  height: 34px;
-  line-height: 1.2;
+  flex-wrap: wrap;
+  gap: 12px;
+  max-width: 100%;
 }
 
 .range-custom {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: flex;
+  align-items: end;
+  flex: 0 1 240px;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.range-custom select {
-  padding: 6px 8px;
+.range-custom .field {
+  flex: 1 1 88px;
 }
 
 .board-scroll {
   width: 100%;
   overflow: hidden;
-}
-
-.board-scroll.scrollable {
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-
-.board-scroll.scrollable::-webkit-scrollbar {
-  display: none;
 }
 
 table.fretboard {
@@ -592,9 +683,13 @@ table.fretboard thead th {
   z-index: 2;
   width: 30px;
   height: 30px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
   border-radius: 50%;
   display: flex;
   flex-direction: column;
+  gap: 0;
   align-items: center;
   justify-content: center;
   margin: 0 auto;
@@ -728,17 +823,12 @@ tfoot td {
   }
 
   .toolbar {
-    gap: 8px;
     margin-bottom: 14px;
   }
 
   .tb-label {
     width: 100%;
     margin-bottom: -2px;
-  }
-
-  .ctl-row {
-    gap: 8px;
   }
 
   .ctl-label {
@@ -749,13 +839,6 @@ tfoot td {
   .ctl-color {
     margin-left: 0;
     width: 100%;
-  }
-
-  #rootNote,
-  #explorerType,
-  #explorerDef {
-    flex: 1 1 30%;
-    min-width: 90px;
   }
 
   .fretboard-head {

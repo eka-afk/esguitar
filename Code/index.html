@@ -1,116 +1,548 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Guitar Fretboard</title>
+    <meta name="description"
+      content="Your personal guitar studio: explore the fretboard, learn chords, practice rhythm, train your ears, and look after your guitar." />
+    <meta name="theme-color" content="#111914" />
+    <title>ES Guitar | Your personal guitar studio</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="studio.css" />
   </head>
 
   <body>
-    <div class="wrap">
-      <header>
-        <div>
-          <h1>Guitar Fretboard</h1>
-          <div class="byline">by ekansh</div>
-          <p>Explore scales, modes, and chords across the whole neck. Highlight
-            notes, show scale degrees, emphasize the root, choose your fret
-            range, rotate for mobile, and customize colors &mdash; everything
-            saves automatically in your browser.</p>
+    <a class="skip-link" id="skipLink" href="#main-content">Skip to content</a>
+    <aside class="sidebar" aria-label="Studio navigation">
+      <a class="brand" href="#fretboard" aria-label="ES Guitar, fretboard home">
+        <span>ES Guitar<small>YOUR PERSONAL STUDIO</small></span>
+      </a>
+      <div class="nav-caption">A PLACE TO PLAY</div>
+      <nav class="studio-nav" aria-label="Main">
+        <a href="#fretboard" data-nav="fretboard" aria-current="page"><span
+            class="nav-number">01</span>Fretboard<span class="nav-arrow"
+            aria-hidden="true">&nearr;</span></a>
+        <a href="#chords" data-nav="chords"><span class="nav-number">02</span>Chords &amp;
+          scales</a>
+        <a href="#practice" data-nav="practice"><span class="nav-number">03</span>Practice room</a>
+        <a href="#learn" data-nav="learn"><span class="nav-number">04</span>Learning hub</a>
+        <a href="#training" data-nav="training"><span class="nav-number">05</span>Ear &amp;
+          rhythm</a>
+        <a href="#tools" data-nav="tools"><span class="nav-number">06</span>Guitar tools</a>
+        <a href="#care" data-nav="care"><span class="nav-number">07</span>Help &amp; care</a>
+      </nav>
+      <div class="sidebar-note">
+        <div class="string-art" aria-hidden="true"></div>
+        <p>A little practice.<br /><em>Every day.</em></p>
+        <span>Built for the love of playing.<br />by ekansh</span>
+      </div>
+    </aside>
+
+    <div class="studio-frame">
+      <header class="appbar">
+        <div class="breadcrumb"><span class="live-dot" aria-hidden="true"></span>THE STUDIO<span
+            class="breadcrumb-divider">/</span><span id="sectionLabel">Fretboard</span></div>
+        <div class="appbar-actions">
+          <a class="timer-badge" id="timerBadge" href="#practice" hidden></a>
+          <button class="quiet-button" id="stopAudio" type="button">Stop audio</button>
+          <button class="quiet-button" id="themeToggle" type="button">Light theme</button>
         </div>
-        <button id="themeToggle">&#127769; Dark</button>
       </header>
 
-      <div class="controls card">
-        <div class="ctl-row">
-          <span class="ctl-label">Show notes</span>
-          <div class="ctl-group">
-            <button class="colorbtn" id="btnNone">None</button>
-            <button class="colorbtn" id="btnSelectNotes">Select notes</button>
-            <button class="colorbtn" id="btnNatural">Natural notes</button>
-            <button class="colorbtn" id="btnSharp">Sharp notes</button>
-            <button class="colorbtn" id="btnColorful">Color notes</button>
+      <main id="main-content" tabindex="-1">
+        <section class="page" data-page="fretboard" data-title="Fretboard"
+          aria-labelledby="fretboardHeading">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">01 / THE INTERACTIVE FRETBOARD</p>
+              <h1 id="fretboardHeading" tabindex="-1">Know your way <em>around the neck.</em></h1>
+              <p class="page-intro">Find the connections between notes, chords, and scales. Then
+                make them your own.</p>
+            </div>
+            <div class="hero-strings" aria-hidden="true">
+              <span>E</span><span>A</span><span>D</span><span>G</span><span>B</span><span>E</span>
+            </div>
           </div>
-          <div class="ctl-group ctl-color">
-            <span class="tb-label">Highlight</span>
-            <input type="color" id="activeColor" title="Highlight color" />
-          </div>
-        </div>
 
-        <div class="ctl-row">
-          <span class="ctl-label">Explorer</span>
-          <div class="ctl-group">
-            <select id="rootNote" title="Root note"></select>
-            <select id="explorerType" title="Type">
-              <option value="none">None</option>
-              <option value="noteOnly">Only that note</option>
-              <option value="scale">Scale</option>
-              <option value="chord">Chord</option>
-            </select>
-            <select id="explorerDef" title="Scale or chord"></select>
-            <button class="colorbtn" id="btnClearExplorer">Clear</button>
+          <div class="card instrument-bar">
+            <label class="field compact">Tuning (low to high)<select id="tuningSelect"></select></label>
+            <div class="button-row" role="group" aria-label="Instrument options">
+              <button id="btnLeftHanded" type="button" aria-pressed="false">Left-handed</button>
+              <button id="btnSound" type="button" aria-pressed="false">Note sound: off</button>
+            </div>
+            <p class="small-note">Tap or click a note for its pitch. Turn sound on to hear it.</p>
           </div>
-        </div>
-
-        <div class="ctl-row">
-          <span class="ctl-label">Labels</span>
-          <div class="ctl-group">
-            <button class="togglebtn active" id="btnLabelNames">Note
-              names</button>
-            <button class="togglebtn" id="btnLabelDegrees">Degrees</button>
-            <button class="togglebtn" id="btnRootEmph">Root emphasis</button>
+          <div class="controls card">
+            <div class="ctl-row">
+              <span class="ctl-label">Show notes</span>
+              <div class="ctl-group">
+                <button class="colorbtn active" id="btnSelectNotes" type="button"
+                  aria-pressed="true">Select notes</button>
+                <button class="colorbtn" id="btnNatural" type="button">Natural notes</button>
+                <button class="colorbtn" id="btnSharp" type="button">Sharp notes</button>
+                <button class="colorbtn" id="btnColorful" type="button">Color notes</button>
+              </div>
+            </div>
+            <div class="ctl-row">
+              <span class="ctl-label">Explorer</span>
+              <div class="ctl-group explorer-controls">
+                <select id="rootNote" aria-label="Fretboard root note"></select>
+                <select id="explorerType" aria-label="Fretboard explorer type">
+                  <option value="none">None</option>
+                  <option value="noteOnly">Only that note</option>
+                  <option value="scale">Scale</option>
+                  <option value="chord">Chord</option>
+                </select>
+                <select id="explorerDef" aria-label="Fretboard scale or chord"></select>
+                <button class="colorbtn" id="btnClearExplorer" type="button">Clear</button>
+              </div>
+            </div>
+            <div class="ctl-row">
+              <span class="ctl-label">Labels</span>
+              <div class="ctl-group">
+                <button class="togglebtn active" id="btnLabelNames" type="button"
+                  aria-pressed="true">Note names</button>
+                <button class="togglebtn" id="btnLabelDegrees" type="button"
+                  aria-pressed="false">Degrees</button>
+                <button class="togglebtn" id="btnRootEmph" type="button" aria-pressed="false">Root
+                  emphasis</button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <div class="card">
-        <div class="fretboard-head">
-          <div>
-            <div class="title" id="boardTitle">Guitar Fretboard &mdash; 2
-              Octaves (24 Frets)</div>
-            <div class="tuning">Standard Tuning: E2 A2 D3 G3 B3 E4</div>
+          <div class="card board-card">
+            <div class="fretboard-head">
+              <div>
+                <div class="title" id="boardTitle">Guitar Fretboard &mdash; 2 Octaves (24 Frets)
+                </div>
+                <div class="tuning" id="boardTuning">Standard tuning: E2 A2 D3 G3 B3 E4</div>
+              </div>
+              <div class="view-toggle">
+                <button class="viewbtn active" id="btnFit" type="button"
+                  aria-pressed="true">Fit all</button>
+                <button class="viewbtn" id="btnRotate" type="button"
+                  aria-pressed="false">Rotate</button>
+                <label class="ctl-group ctl-color"><span class="tb-label">Note highlight</span><input
+                    type="color" id="activeColor" title="Fretboard note highlight color" /></label>
+              </div>
+            </div>
+            <div class="toolbar">
+              <span class="tb-label">Range</span>
+              <button class="rangebtn active" id="btnRange2" type="button">2 octaves</button>
+              <button class="rangebtn" id="btnRange1" type="button">1 octave</button>
+              <button class="rangebtn" id="btnRangeCustom" type="button">Custom</button>
+              <div class="range-custom hidden" id="rangeCustomWrap">
+                <label class="field">From<select id="fretStartSel"
+                    aria-label="Start fret"></select></label>
+                <label class="field">To<select id="fretEndSel"
+                    aria-label="End fret"></select></label>
+              </div>
+            </div>
+            <div class="board-scroll" id="board" tabindex="0" role="region"
+              aria-label="Interactive guitar fretboard" aria-describedby="boardHelp"></div>
+            <p id="boardHelp" class="small-note board-help">The fretboard always fits the chosen
+              range, including rotated and saved views. Choose fewer frets for larger notes, or
+              Rotate for a vertical view.</p>
+            <div class="board-caption">
+              <p id="noteInfo" class="small-note" role="status">Tap or click a note to see its pitch
+                and interval.</p><button id="identifySelected" type="button" hidden>Identify selected
+                notes</button>
+            </div>
           </div>
-          <div class="view-toggle">
-            <button class="viewbtn active" id="btnFit">Fit all</button>
-            <button class="viewbtn" id="btnZoom">Zoom &amp; scroll</button>
-            <button class="viewbtn" id="btnRotate"
-              title="Rotate the fretboard vertically">&#8635; Rotate</button>
+          <div class="split-grid">
+            <div class="card">
+              <p class="panel-kicker">CONNECT THE DOTS</p>
+              <h2>Notes in view</h2>
+              <p id="intervalSummary" class="small-note">Choose a scale or chord in the explorer.
+              </p>
+              <div id="intervalChips" class="note-chips"></div>
+              <p class="small-note footnote">Select notes is the default: tap a position on a touch screen,
+                double-click with a mouse, or focus it and press Space or Enter. The open-string
+                column stays included in custom ranges.</p>
+            </div>
+            <div class="card">
+              <p class="panel-kicker">PICK UP WHERE YOU LEFT OFF</p>
+              <h2>Saved views</h2>
+              <div class="form-row"><label class="field grow">View name<input id="presetName"
+                    maxlength="64" placeholder="A minor, frets 5&ndash;12" /></label><button
+                  id="saveView" type="button">Save view</button></div>
+              <div class="form-row"><label class="field grow">Your views<select id="savedViews">
+                    <option value="">Choose a saved view</option>
+                  </select></label><button id="loadView" type="button">Load</button><button
+                  id="deleteView" class="quiet-button" type="button">Delete</button></div>
+            </div>
           </div>
-        </div>
-        <div class="toolbar">
-          <span class="tb-label">Range:</span>
-          <button class="rangebtn active" id="btnRange2">2 octaves</button>
-          <button class="rangebtn" id="btnRange1">1 octave</button>
-          <button class="rangebtn" id="btnRangeCustom">Custom</button>
-          <span class="tb-label range-custom hidden" id="rangeCustomWrap">
-            From
-            <select id="fretStartSel" title="Start fret"></select>
-            to
-            <select id="fretEndSel" title="End fret"></select>
-          </span>
-        </div>
-        <div class="board-scroll" id="board"></div>
-      </div>
+          <details class="card">
+            <summary>Make it yours &mdash; colors &amp; note order</summary>
+            <p class="small-note">Customize note colors, the page, and the fretboard below.
+              Studio controls keep the same olive-green accent in both themes.</p>
+            <div class="toolbar color-editor"><label class="field">Page color<input type="color"
+                  id="pageColor" /></label><label class="field">Fretboard wood<input type="color"
+                  id="boardColor" /></label></div>
+            <div class="rows" id="rows"></div>
+          </details>
+          <div class="section-footer"><button id="btnReset" class="text-button" type="button">Reset
+              fretboard &amp; theme</button><span>Saved views and other sections are not
+              reset.</span></div>
+        </section>
 
-      <details class="card">
-        <summary>Edit colors</summary>
-        <div class="toolbar">
-          <span class="tb-label">Page color:</span>
-          <input type="color" id="pageColor" title="Page background color" />
-          <span class="tb-label">Fretboard color:</span>
-          <input type="color" id="boardColor" title="Fretboard wood color" />
-        </div>
-        <div class="rows" id="rows"></div>
-      </details>
+        <section class="page" data-page="chords" data-title="Chords & scales"
+          aria-labelledby="chordsHeading" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">02 / THE BUILDING BLOCKS</p>
+              <h1 id="chordsHeading" tabindex="-1">Small shapes. <em>Bigger possibilities.</em></h1>
+              <p class="page-intro">Understand the notes inside a chord or scale. See the shape,
+                hear the sound, and take it to the neck.</p>
+            </div>
+          </div>
+          <div class="segmented" aria-label="Library type"><button data-library-kind="chord"
+              class="active" aria-pressed="true" type="button">Chords</button><button
+              data-library-kind="scale" aria-pressed="false" type="button">Scales &amp;
+              modes</button></div>
+          <div class="card form-row library-controls">
+            <label class="field">Root<select id="harmonyRoot"></select></label>
+            <label class="field grow"><span id="harmonyTypeLabel">Chord quality</span><select
+                id="harmonyType"></select></label>
+            <label class="field" id="inversionField">Playback inversion<select
+                id="harmonyInversion"></select></label>
+            <button class="primary" id="playHarmony" type="button">Hear chord</button>
+            <button id="exploreHarmony" type="button">Open on fretboard &nearr;</button>
+          </div>
+          <div class="card harmony-summary">
+            <p class="panel-kicker" id="harmonyKind">CHORD ANATOMY</p>
+            <h2 class="display-title" id="harmonyTitle"></h2>
+            <p class="formula" id="harmonyFormula"></p>
+            <div class="note-chips" id="harmonyNotes"></div>
+            <p id="harmonyUse"></p>
+            <p class="small-note" id="harmonyExercise"></p>
+          </div>
+          <div id="chordDiagrams" class="diagram-grid"></div>
+          <p id="diagramHelp" class="small-note">Standard tuning, low E on the left. Numbers are
+            fretting fingers: 1 index, 2 middle, 3 ring, 4 little finger. o = open, x = do not play.
+            Playback inversions change the audio, not these guitar shapes. Enharmonic notes use
+            simple sharp/flat names; degrees retain the chord or scale's interval spelling.</p>
+        </section>
 
-      <footer>
-        <span id="btnReset" class="reset-link">Reset to defaults</span> &bull;
-        Saved locally in your browser
-      </footer>
+        <section class="page" data-page="practice" data-title="Practice room"
+          aria-labelledby="practiceHeading" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">03 / A LITTLE, EVERY DAY</p>
+              <h1 id="practiceHeading" tabindex="-1">Less rushing. <em>More rhythm.</em></h1>
+              <p class="page-intro">A steady pulse, a clear intention, and a little time with your
+                guitar.</p>
+            </div>
+          </div>
+          <div class="practice-grid">
+            <div class="card metronome-card">
+              <p class="panel-kicker">KEEP GOOD TIME</p>
+              <h2>Metronome</h2>
+              <div class="tempo-display"><button id="tempoDown" type="button"
+                  aria-label="Decrease tempo by five">-</button>
+                <div><output id="tempoReadout">80</output><span>BEATS PER MINUTE</span></div><button
+                  id="tempoUp" type="button" aria-label="Increase tempo by five">+</button>
+              </div>
+              <input id="metroRange" type="range" min="20" max="300" value="80"
+                aria-label="Metronome tempo" />
+              <div class="form-row"><label class="field">BPM<input id="metroBpm" type="number"
+                    min="20" max="300" value="80" /></label><label class="field">Beats per
+                  bar<select id="metroBeats">
+                    <option>2</option>
+                    <option>3</option>
+                    <option selected>4</option>
+                    <option>5</option>
+                    <option>6</option>
+                    <option>7</option>
+                    <option>9</option>
+                    <option>12</option>
+                  </select></label><label class="field">Subdivision<select id="metroSubdivision">
+                    <option value="1">Quarter notes</option>
+                    <option value="2">Eighth notes</option>
+                    <option value="3">Triplets</option>
+                    <option value="4">Sixteenth notes</option>
+                  </select></label></div>
+              <label class="check-label"><input id="metroAccent" type="checkbox" checked />Accent
+                the first beat</label>
+              <div id="beatDots" class="beat-dots" aria-hidden="true"></div>
+              <div class="button-row"><button class="primary" id="metroStart" type="button">Start
+                  metronome</button><button id="tapTempo" type="button">Tap tempo</button></div>
+              <p class="small-note" id="metroStatus" role="status">Ready when you are. Leaving this
+                section stops the click.</p>
+            </div>
+            <div class="card timer-card">
+              <p class="panel-kicker">MAKE ROOM TO PLAY</p>
+              <h2>Practice timer</h2><output id="timerDisplay" class="timer-display"
+                aria-label="Time remaining">15:00</output>
+              <label class="field">Session length (minutes)<input id="timerMinutes" type="number"
+                  min="1" max="180" value="15" /></label>
+              <div class="button-row"><button class="primary" id="timerStart" type="button">Start
+                  timer</button><button id="timerPause" type="button" disabled>Pause</button><button
+                  id="timerReset" type="button">Reset</button></div>
+              <p class="small-note" id="timerStatus" role="status">The timer keeps running while you
+                explore other sections.</p>
+            </div>
+          </div>
+          <div class="card">
+            <p class="panel-kicker">DELIBERATE, NOT JUST REPETITIVE</p>
+            <h2>A purpose for this session</h2>
+            <label class="field">Exercise<select id="exerciseSelect"></select></label>
+            <p id="exerciseDescription"></p>
+            <ol id="exerciseSteps" class="reading-list"></ol>
+            <div class="form-row"><label class="field">Starting BPM<input id="startBpm"
+                  type="number" min="20" max="300" value="60" /></label><label class="field">Target
+                BPM<input id="targetBpm" type="number" min="20" max="300"
+                  value="90" /></label><button id="applyPracticeTempo" type="button">Use starting
+                tempo</button><button id="savePracticeTarget" type="button">Save targets</button>
+            </div>
+            <p id="practiceProgress" class="small-note" role="status"></p>
+          </div>
+          <div class="tip-strip"><span class="tip-label">A GOOD RULE</span>
+            <p>Choose a tempo where your playing feels relaxed. Three clean repetitions are more
+              useful than one rushed run.</p>
+          </div>
+        </section>
+
+        <section class="page" data-page="learn" data-title="Learning hub"
+          aria-labelledby="learnHeading" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">04 / UNDERSTAND WHAT YOU PLAY</p>
+              <h1 id="learnHeading" tabindex="-1">A little knowledge. <em>A lot more music.</em>
+              </h1>
+              <p class="page-intro">Short, practical lessons with something you can take straight to
+                your guitar.</p>
+            </div>
+          </div>
+          <div class="card form-row"><label class="field grow">Find a lesson<input id="lessonSearch"
+                type="search"
+                placeholder="Try chord changes, strumming, or intervals" /></label><label
+              class="field">Topic<select id="lessonCategory">
+                <option value="all">All topics</option>
+                <option value="Foundations">Foundations</option>
+                <option value="Rhythm">Rhythm</option>
+                <option value="Technique">Technique</option>
+                <option value="Theory">Theory</option>
+              </select></label><label class="field">Level<select id="lessonLevel">
+                <option value="all">All levels</option>
+                <option value="Beginner">Beginner</option>
+                <option value="Intermediate">Intermediate</option>
+              </select></label></div>
+          <p id="lessonCount" class="small-note" role="status"></p>
+          <div id="lessonGrid" class="content-grid"></div>
+          <article class="card lesson-reader" id="lessonReader" hidden><button class="text-button"
+              id="closeLesson" type="button">Back to lessons</button>
+            <p class="eyebrow" id="lessonMeta"></p>
+            <h2 id="lessonTitle" tabindex="-1"></h2>
+            <div id="lessonBody"></div>
+            <div class="button-row"><button class="primary" id="lessonAction" type="button">Try
+                it</button><button id="markLesson" type="button">Mark practiced</button></div>
+          </article>
+        </section>
+
+        <section class="page" data-page="training" data-title="Ear & rhythm"
+          aria-labelledby="trainingHeading" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">05 / LISTEN A LITTLE CLOSER</p>
+              <h1 id="trainingHeading" tabindex="-1">Train your ears. <em>Trust your timing.</em>
+              </h1>
+              <p class="page-intro">Build the connection between what you hear, what you know, and
+                what you play.</p>
+            </div>
+          </div>
+          <div class="card form-row"><label class="field grow">Exercise<select id="trainingMode">
+                <option value="interval">Recognize intervals</option>
+                <option value="chord">Recognize chords</option>
+                <option value="note">Pitch memory</option>
+                <option value="fret">Fretboard note quiz</option>
+                <option value="rhythm">Listen &amp; tap rhythm</option>
+              </select></label><label class="field" id="trainingLevelField">Difficulty<select
+                id="trainingLevel">
+                <option value="beginner">Starter set</option>
+                <option value="all">Full set</option>
+              </select></label><label class="field" id="trainingTuningField" hidden>Tuning (low to high)<select
+                id="trainingTuning"></select></label><button class="primary" id="newQuestion"
+              type="button">New question</button></div>
+          <div class="card training-card">
+            <p class="panel-kicker" id="trainingScore">0 correct / 0 answered</p>
+            <h2 class="question-title" id="trainingPrompt">A better ear starts with one good listen.
+            </h2>
+            <p id="trainingInstructions" class="small-note">Start a question, listen, and choose an
+              answer. Replay as often as you need.</p>
+            <div class="button-row"><button id="replayQuestion" type="button" disabled>Replay
+                sound</button><button id="trainingReference" type="button" hidden>Hear reference
+                A4</button></div>
+            <div id="trainingAnswers" class="answer-grid"></div>
+            <div id="rhythmTrainer" hidden>
+              <div class="form-row"><label class="field">Rhythm BPM<input id="rhythmBpm"
+                    type="number" min="40" max="180" value="80" /></label><button class="tap-pad"
+                  id="rhythmTap" type="button" disabled>TAP / SPACE</button><button id="rhythmCheck"
+                  type="button" disabled>Check taps</button><button id="rhythmReset" type="button"
+                  disabled>Try same pattern again</button></div>
+              <p id="rhythmTapCount" class="small-note" role="status">Your first tap sets the
+                starting point. Focus the Tap button to use Space.</p>
+              <p id="rhythmPatternDisplay" class="formula"></p>
+            </div>
+            <p id="trainingFeedback" class="feedback" role="status"></p>
+          </div>
+          <div class="tip-strip"><span class="tip-label">LISTEN, THEN NAME IT</span>
+            <p>Sing the sound back before answering. Pitch memory includes an A4 reference; you do
+              not need perfect pitch to start practicing.</p>
+          </div>
+        </section>
+
+        <section class="page" data-page="tools" data-title="Guitar tools"
+          aria-labelledby="toolsHeading" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">06 / YOUR WORKBENCH</p>
+              <h1 id="toolsHeading" tabindex="-1">Good tools. <em>Better playing.</em></h1>
+              <p class="page-intro">Tune up, change keys, find a chord, or put a progression
+                together. Stay in the flow.</p>
+            </div>
+          </div>
+          <div class="tools-grid">
+            <div class="card tuner-card">
+              <p class="panel-kicker">START IN TUNE</p>
+              <h2>Guitar tuner</h2>
+              <div class="form-row"><label class="field grow">Tuning (low to high)<select
+                    id="tunerTuning"></select></label><label class="field">A4 reference (Hz)<input
+                    id="tunerReference" type="number" min="430" max="450"
+                    value="440" /></label><label class="field">Listen for<select
+                    id="tunerTarget"></select></label></div>
+              <div class="tuner-readout"><output id="tunerNote">--</output><span id="tunerHz">Pluck
+                  one string</span></div>
+              <div class="tuner-meter" aria-hidden="true"><span class="tuner-center"></span><span
+                  id="tunerNeedle"></span></div>
+              <div class="meter-labels"><span>-50 cents</span><span>IN TUNE</span><span>+50
+                  cents</span></div>
+              <p id="tunerStatus" class="small-note" role="status">Use the microphone, or tune by
+                ear with the reference tones below.</p>
+              <div class="button-row"><button class="primary" id="tunerStart" type="button">Enable
+                  microphone</button><button id="tunerStop" type="button" disabled>Stop
+                  microphone</button></div>
+              <div id="referenceTones" class="reference-tones"></div>
+              <p class="small-note footnote">Microphone audio is analyzed on your device, never
+                recorded or uploaded. Microphone tuning needs permission and a secure browser context
+                (HTTPS, localhost, or a supported local-file preview). Reference tones also work
+                without a microphone.</p>
+            </div>
+            <div class="card">
+              <p class="panel-kicker">SAME MUSIC, A NEW KEY</p>
+              <h2>Key &amp; capo transposer</h2>
+              <label class="field">Chord progression<textarea id="transposeText" rows="3"
+                  spellcheck="false">C F Am G</textarea></label>
+              <div class="form-row"><label class="field">Original tonic<select
+                    id="transposeFrom"></select></label><label class="field">Target tonic<select
+                    id="transposeTo"></select></label><label class="field">Capo fret<input
+                    id="capoFret" type="number" min="0" max="12" value="0" /></label></div>
+              <label class="check-label"><input id="transposeFlats" type="checkbox" />Prefer flat
+                note names</label>
+              <div class="button-row"><button class="primary" id="transposeRun"
+                  type="button">Transpose</button><button id="copyTranspose" type="button">Copy
+                  result</button></div>
+              <p class="output-label">SOUNDING CHORDS IN THE TARGET KEY</p><output
+                id="transposeResult" class="chord-output"></output>
+              <p class="output-label">SHAPES TO PLAY WITH YOUR CAPO</p><output id="capoResult"
+                class="chord-output"></output>
+              <p class="small-note">Supports the library's chord qualities and slash bass notes,
+                such as C/G. Tonic selects the transposition distance; chord quality stays
+                unchanged.</p>
+            </div>
+            <div class="card">
+              <p class="panel-kicker">SEE HOW KEYS CONNECT</p>
+              <h2>Circle of fifths</h2><label class="field compact">Key family<select
+                  id="circleMode">
+                  <option value="major">Major</option>
+                  <option value="minor">Natural minor</option>
+                </select></label>
+              <div id="fifthsCircle" class="fifths-circle" aria-label="Select a key"></div>
+              <p id="circleSummary"></p>
+              <div id="diatonicChords" class="note-chips"></div><button id="circleExplore"
+                type="button">Explore this key &nearr;</button>
+            </div>
+            <div class="card">
+              <p class="panel-kicker">PUT A NAME TO THE SOUND</p>
+              <h2>Chord finder</h2>
+              <p class="small-note">Choose at least three different notes. Inversions share the same
+                chord name; the lowest note determines the bass.</p>
+              <div id="finderNotes" class="note-picker" aria-label="Chord finder notes"></div><label
+                class="check-label"><input id="finderExtensions" type="checkbox" />Also show chords
+                with additional tones</label><button class="primary" id="findChords"
+                type="button">Find matching chords</button>
+              <div id="chordMatches" class="match-results" role="status"></div>
+            </div>
+            <div class="card wide-card">
+              <p class="panel-kicker">TURN THEORY INTO SOMETHING YOU CAN HEAR</p>
+              <h2>Progression builder</h2>
+              <div class="form-row"><label class="field">Key<select
+                    id="progressionRoot"></select></label><label class="field">Mode<select
+                    id="progressionMode">
+                    <option value="major">Major</option>
+                    <option value="minor">Minor</option>
+                  </select></label><label class="field grow">Starting idea<select
+                    id="progressionPreset">
+                    <option value="pop">Four-chord loop</option>
+                    <option value="jazz">ii &ndash; V &ndash; I / minor ii dim &ndash; v &ndash; i
+                    </option>
+                    <option value="blues">12-bar blues</option>
+                  </select></label><label class="field">BPM<input id="progressionTempo"
+                    type="number" min="40" max="240" value="80" /></label></div>
+              <div id="progressionSlots" class="progression-slots"></div>
+              <div class="button-row"><button id="addProgressionChord" type="button">Add
+                  chord</button><label class="check-label"><input id="progressionLoop"
+                    type="checkbox" checked />Loop</label><button class="primary"
+                  id="progressionPlay" type="button">Play progression</button></div>
+              <p id="progressionStatus" class="small-note" role="status">Four beats per chord.
+                Leaving this section stops playback.</p>
+            </div>
+          </div>
+        </section>
+
+        <section class="page" data-page="care" data-title="Help & care"
+          aria-labelledby="careHeading" hidden>
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">07 / LOOK AFTER YOUR INSTRUMENT</p>
+              <h1 id="careHeading" tabindex="-1">Good habits. <em>A happier guitar.</em></h1>
+              <p class="page-intro">Practical answers, a little preventative care, and a reminder
+                that playing should feel comfortable.</p>
+            </div>
+          </div>
+          <div class="card">
+            <p class="panel-kicker">BEFORE YOU PUT IT AWAY</p>
+            <h2>Your care checklist</h2>
+            <p class="small-note">Mark a task when you do it. The last-done date stays saved in this
+              browser.</p>
+            <div id="careChecklist" class="care-checklist"></div>
+          </div>
+          <label class="field search-field">Find some guidance<input id="careSearch" type="search"
+              placeholder="Try buzzing, strings, tuning, or setup" /></label>
+          <p id="careCount" class="small-note" role="status"></p>
+          <div id="careGuides" class="content-grid"></div>
+        </section>
+        <footer class="studio-footer"><span>ES GUITAR <span class="footer-divider">/</span> MADE FOR
+            YOUR OWN RHYTHM.</span>
+          <p>No account. No uploads. Settings stay in this browser; clearing site data removes them.
+          </p>
+        </footer>
+      </main>
     </div>
-
+    <div class="studio-toast" id="studioToast" role="status" hidden></div>
+    <noscript>
+      <p class="noscript-message">Enable JavaScript to use the interactive guitar studio.</p>
+    </noscript>
+    <script src="js/music.js"></script>
+    <script src="js/studio.js"></script>
+    <script src="js/audio.js"></script>
     <script src="app.js"></script>
+    <script src="js/chords.js"></script>
+    <script src="js/practice.js"></script>
+    <script src="js/training.js"></script>
+    <script src="js/tools.js"></script>
+    <script src="js/guides.js"></script>
   </body>
 
 </html>
