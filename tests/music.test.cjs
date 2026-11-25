@@ -40,12 +40,12 @@ test("standard and alternate tunings preserve the six string pitches", () => {
   assert.equal(M.midiName(64), "E4");
 });
 
-test("tuning labels include all six strings from low to high without mutating pitches", () => {
+test("tuning labels avoid repeating note-based names without mutating pitches", () => {
   const original = plain(M.tunings);
   assert.deepEqual(plain(M.tunings.map(tuning => M.tuningLabel(tuning.id))), [
     "Standard (E A D G B E)",
     "Drop D (D A D G B E)",
-    "DADGAD (D A D G A D)",
+    "DADGAD",
     "Open G (D G D G B D)"
   ]);
   assert.deepEqual(plain(M.tunings), original);
@@ -129,6 +129,47 @@ for (const chord of M.chords) {
     }
   });
 }
+
+test("alternate-tuning voicings preserve chord tones with playable fingers and fret spans", () => {
+  const original = plain(M.tunings);
+  for (const tuning of M.tunings.slice(1)) {
+    const open = plain(tuning.midi).reverse();
+    for (const chord of M.chords) {
+      for (let root = 0; root < 12; root++) {
+        const shapes = M.voicings(root, chord.id, tuning.id);
+        assert.ok(shapes.length > 0, `${tuning.id}/${root}/${chord.id}: missing voicing`);
+        const expected = plain(M.pitches(root, chord.steps));
+        for (const shape of shapes) {
+          const actual = shape.frets.flatMap((fret, string) => fret < 0 ? [] : [M.mod(open[string] + fret)]);
+          assert.ok(actual.every(pitch => expected.includes(pitch)), "Non-chord tone");
+          assert.ok(expected.every(pitch => actual.includes(pitch) || shape.omitted.some(step => M.mod(root + step) === pitch)), "Missing chord tone");
+          assert.equal(shape.frets.length, 6);
+          assert.equal(shape.fingers.length, 6);
+          assert.ok(shape.frets.every(fret => Number.isInteger(fret) && fret >= -1 && fret <= 24));
+          assert.ok(shape.fingers.every(finger => Number.isInteger(finger) && finger >= 0 && finger <= 4));
+          const positive = shape.frets.filter(fret => fret > 0);
+          if (positive.length) assert.ok(Math.max(...positive) - Math.min(...positive) <= 4, "Excessive fret span");
+          shape.frets.forEach((fret, string) => assert.equal(shape.fingers[string] > 0, fret > 0));
+          for (const finger of new Set(shape.fingers.filter(value => value > 0))) {
+            const strings = shape.fingers.flatMap((value, string) => value === finger ? [string] : []);
+            const fret = shape.frets[strings[0]];
+            assert.ok(strings.every(string => shape.frets[string] === fret), "A finger cannot cover different frets");
+            for (let string = strings[0]; string <= strings.at(-1); string++) {
+              assert.ok(shape.frets[string] >= fret, "A barre cannot cross an open, muted, or lower-fretted string");
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual(plain(M.tunings), original);
+});
+
+test("open-G voicings use the open strings and reject unknown tunings", () => {
+  assert.ok(M.voicings(7, "major", "openG").some(shape =>
+    shape.frets.join(",") === "-1,0,0,0,0,0" && shape.fingers.every(finger => finger === 0)));
+  assert.throws(() => M.voicings(0, "major", "unknown"), /Unknown/);
+});
 
 test("inversions raise the bass while preserving all chord tones", () => {
   const steps = M.definition(M.chords, "major").steps;

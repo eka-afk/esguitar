@@ -5,8 +5,8 @@
   const M = S.music;
   const $ = id => document.getElementById(id);
   const tunerKey = "esguitar.tuner.v1";
-  const tunerSettings = S.store.read(tunerKey, { tuning: S.fretboard.tuning.id, reference: 440 }, value =>
-    value && M.tunings.some(item => item.id === value.tuning) &&
+  const tunerSettings = S.store.read(tunerKey, { reference: 440 }, value =>
+    value &&
     Number.isInteger(value.reference) && value.reference >= 430 && value.reference <= 450);
   let microphone = null;
   let source = null;
@@ -38,7 +38,7 @@
   }
 
   function renderTuner() {
-    const tuning = M.definition(M.tunings, $("tunerTuning").value);
+    const tuning = S.tuning;
     const target = $("tunerTarget").value || "auto";
     S.options($("tunerTarget"), [{ value: "auto", label: "Chromatic / auto" },
     ...tuning.midi.map((midi, index) => ({ value: index, label: `String ${index + 1}: ${M.midiName(midi)}` }))], target);
@@ -49,21 +49,27 @@
       S.listen(button, "click", () => {
         const reference = S.number($("tunerReference"), "A4 reference", 430, 450);
         tunerSettings.reference = reference;
-        S.store.write(tunerKey, tunerSettings);
+        S.store.write(tunerKey, { reference });
         return S.audio.playNotes([midi], { reference, duration: 1.8, group: "reference" });
       });
       return button;
     }));
     pitchHistory = [];
-    tunerSettings.tuning = tuning.id;
-    tunerSettings.reference = S.number($("tunerReference"), "A4 reference", 430, 450);
-    S.store.write(tunerKey, tunerSettings);
+    $("tunerNote").textContent = "--";
+    $("tunerHz").textContent = "Pluck one string";
+    $("tunerNeedle").style.left = "50%";
   }
 
-  S.options($("tunerTuning"), M.tunings.map(item => ({ value: item.id, label: M.tuningLabel(item.id) })), tunerSettings.tuning);
   $("tunerReference").value = tunerSettings.reference;
-  S.listen($("tunerTuning"), "change", renderTuner);
-  S.listen($("tunerReference"), "change", renderTuner);
+  S.listen(window, "studio:tuningchange", () => {
+    S.audio.stop("reference");
+    renderTuner();
+  });
+  S.listen($("tunerReference"), "change", () => {
+    tunerSettings.reference = S.number($("tunerReference"), "A4 reference", 430, 450);
+    S.store.write(tunerKey, { reference: tunerSettings.reference });
+    pitchHistory = [];
+  });
   S.listen($("tunerTarget"), "change", () => { pitchHistory = []; });
   S.listen($("tunerStop"), "click", () => stopTuner());
   S.listen($("tunerStart"), "click", async () => {
@@ -116,7 +122,7 @@
               const frequency = sorted[Math.floor(sorted.length / 2)];
               const calibration = tunerSettings.reference;
               const pitch = M.pitchFromFrequency(frequency, calibration);
-              const tuning = M.definition(M.tunings, $("tunerTuning").value);
+              const tuning = S.tuning;
               const target = $("tunerTarget").value === "auto" ? pitch.midi : tuning.midi[Number($("tunerTarget").value)];
               const cents = 1200 * Math.log2(frequency / M.frequency(target, calibration));
               $("tunerNote").textContent = M.midiName(target);

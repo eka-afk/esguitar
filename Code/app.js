@@ -44,7 +44,7 @@
     value => value && Music.tunings.some(item => item.id === value.tuning) &&
       typeof value.left === "boolean" && typeof value.sound === "boolean");
   let tuning = Music.definition(Music.tunings, instrument.tuning);
-  let leftHanded = instrument.left;
+  let syncedTuning = tuning.id;
   let soundEnabled = instrument.sound;
 
   const rowsEl = document.getElementById("rows");
@@ -114,14 +114,14 @@
     const text = dark ? "#f0f2f8" : "#15171f";
     const s = document.documentElement.style;
     s.setProperty("--page", page);
-    s.setProperty("--panel", mix(page, contrast, dark ? 0.025 : 0.35));
-    s.setProperty("--panel-2", mix(page, contrast, 0.06));
+    s.setProperty("--panel", mix(page, "#ffffff", dark ? 0.025 : 0.65));
+    s.setProperty("--panel-2", mix(page, "#ffffff", dark ? 0.06 : 0.25));
     s.setProperty("--border", mix(page, contrast, 0.18));
-    s.setProperty("--hover", mix(page, contrast, 0.12));
+    s.setProperty("--hover", mix(page, contrast, dark ? 0.12 : 0.04));
     s.setProperty("--text", text);
-    s.setProperty("--muted", mix(text, page, 0.45));
+    s.setProperty("--muted", mix(text, page, dark ? 0.45 : 0.36));
     s.setProperty("--btn", dark ? mix(page, "#ffffff", 0.12) : "#ffffff");
-    s.setProperty("--btn-hover", dark ? mix(page, "#ffffff", 0.20) : "#eef0f6");
+    s.setProperty("--btn-hover", dark ? mix(page, "#ffffff", 0.20) : mix(page, "#000000", 0.03));
     s.setProperty("--wood", settings.board);
     document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
     const pc = document.getElementById("pageColor");
@@ -131,7 +131,11 @@
     if (bc) bc.value = settings.board;
     const ac = document.getElementById("activeColor");
     if (ac) ac.value = activeColor;
-    if (tb) tb.textContent = dark ? "Light theme" : "Dark theme";
+    if (tb) {
+      const action = dark ? "Switch to light theme" : "Switch to dark theme";
+      tb.setAttribute("aria-label", action);
+      tb.title = action;
+    }
   }
 
   function normalizeHex(v) {
@@ -344,7 +348,7 @@
     board.innerHTML = "";
     document.getElementById("noteInfo").textContent = "Tap or click a note to see its pitch and interval.";
     const table = el("table");
-    table.className = "fretboard" + (leftHanded ? " left-handed" : "");
+    table.className = "fretboard";
     table.setAttribute("aria-label", `${tuning.name} guitar fretboard, frets ${fretStart} to ${fretEnd}`);
 
     const thead = el("thead");
@@ -692,13 +696,13 @@
     }
     if (explorerType.value === "noteOnly") {
       const root = Number(rootSel.value);
-      setHighlight(new Set([root]), null, root);
+      setHighlight(new Set([root]), null, root, true);
       return;
     }
     const list = explorerType.value === "chord" ? CHORDS : SCALES;
     const def = list.find(x => x.id === explorerDef.value) || list[0];
     const root = Number(rootSel.value);
-    setHighlight(stepsToSet(root, def.steps), null, root);
+    setHighlight(stepsToSet(root, def.steps), null, root, true);
   }
 
   explorerType.addEventListener("change", () => { fillExplorerDef(); applyExplorer(); });
@@ -797,7 +801,6 @@
     fretStart = 0;
     fretEnd = FRETS;
     tuning = Music.tunings[0];
-    leftHanded = false;
     soundEnabled = false;
     syncInstrument();
 
@@ -830,12 +833,20 @@
       string.sub = `(${Music.midiName(string.midi)})`;
     });
     document.getElementById("tuningSelect").value = tuning.id;
+    const lowToHigh = [...tuning.midi].reverse();
     document.getElementById("boardTuning").textContent =
-      `${tuning.name} tuning, low to high: ${[...tuning.midi].reverse().map(Music.midiName).join(" ")}`;
-    Studio.pressed(document.getElementById("btnLeftHanded"), leftHanded);
+      `${tuning.name} tuning, low to high: ${lowToHigh.map(Music.midiName).join(" ")}`;
+    document.querySelectorAll(".hero-strings span").forEach((label, index) => {
+      label.textContent = Music.noteName(lowToHigh[index]);
+    });
     Studio.pressed(document.getElementById("btnSound"), soundEnabled);
     document.getElementById("btnSound").textContent = `Note sound: ${soundEnabled ? "on" : "off"}`;
-    Studio.store.write(instrumentKey, { tuning: tuning.id, left: leftHanded, sound: soundEnabled });
+    Studio.store.write(instrumentKey, { tuning: tuning.id, left: false, sound: soundEnabled });
+    if (syncedTuning !== tuning.id) {
+      syncedTuning = tuning.id;
+      Studio.audio.stop("fretboard");
+      window.dispatchEvent(new CustomEvent("studio:tuningchange", { detail: { tuning } }));
+    }
   }
 
   function selectedPitches() {
@@ -868,7 +879,7 @@
 
   const presetKey = "esguitar.views.v1";
   function validPreset(value) {
-    // Legacy zoom and None presets remain loadable.
+    // Legacy zoom, None and left-handed presets remain loadable.
     const integer = (number, min, max) => Number.isInteger(number) && number >= min && number <= max;
     return value && typeof value.name === "string" && value.name.trim() &&
       typeof value.id === "string" && Music.tunings.some(item => item.id === value.tuning) &&
@@ -901,11 +912,6 @@
     render();
     document.getElementById("noteInfo").textContent = "Tuning changed. Choose a note to hear its new pitch.";
   });
-  Studio.listen(document.getElementById("btnLeftHanded"), "click", () => {
-    leftHanded = !leftHanded;
-    syncInstrument();
-    render();
-  });
   Studio.listen(document.getElementById("btnSound"), "click", async () => {
     if (!soundEnabled) await Studio.audio.ensure();
     soundEnabled = !soundEnabled;
@@ -923,7 +929,7 @@
     if (!name) throw new Error("Give this view a name before saving.");
     const view = {
       id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), name,
-      tuning: tuning.id, left: leftHanded, sound: soundEnabled,
+      tuning: tuning.id, left: false, sound: soundEnabled,
       root: Number(rootSel.value), type: explorerType.value, definition: explorerDef.value,
       labels: labelMode, emphasis: rootEmphasis, start: fretStart, end: fretEnd,
       view: "fit", rotated: boardRotated, active: activeColor, wood: settings.board,
@@ -942,7 +948,6 @@
     const view = presets.find(item => item.id === savedViews.value);
     if (!view) throw new Error("Choose a saved view to load.");
     tuning = Music.definition(Music.tunings, view.tuning);
-    leftHanded = view.left;
     soundEnabled = view.sound;
     notes = structuredClone(view.colors);
     activeColor = view.active;
@@ -956,7 +961,7 @@
     currentSet = view.set === null ? null : new Set(view.set);
     selectMode = view.select;
     selectedNotes = new Set(view.selected);
-    showInactiveNotes = view.showInactive;
+    showInactiveNotes = view.showInactive || (view.type !== "none" && !view.select);
     rootEmphasis = view.emphasis;
     boardRotated = view.rotated;
     syncInstrument();
@@ -983,6 +988,7 @@
       Studio.notify("Saved view deleted.");
     }
   });
+  Object.defineProperty(Studio, "tuning", { get: () => tuning });
   Studio.fretboard = {
     explore({ root, type, id }) {
       Music.noteName(root);

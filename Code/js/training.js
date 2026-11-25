@@ -144,7 +144,7 @@
       const pitch = mode === "note" ? pick(full ? Array.from({ length: 12 }, (_, index) => index) : [0, 2, 4, 5, 7, 9, 11]) : null;
       let midi;
       if (mode === "fret") {
-        const tuning = M.definition(M.tunings, $("trainingTuning").value);
+        const tuning = S.tuning;
         const string = random(6);
         const fret = random(full ? 13 : 6);
         midi = tuning.midi[string] + fret;
@@ -186,7 +186,6 @@
     stopPlayback();
     question = null;
     const mode = $("trainingMode").value;
-    $("trainingTuningField").hidden = mode !== "fret";
     $("trainingReference").hidden = mode !== "note";
     $("rhythmTrainer").hidden = mode !== "rhythm";
     $("trainingAnswers").replaceChildren();
@@ -206,12 +205,13 @@
     updateScore();
   }
 
-  S.options($("trainingTuning"), M.tunings.map(item => ({ value: item.id, label: M.tuningLabel(item.id) })), "standard");
   S.listen($("newQuestion"), "click", newQuestion);
   S.listen($("replayQuestion"), "click", playQuestion);
   S.listen($("trainingMode"), "change", setMode);
   S.listen($("trainingLevel"), "change", setMode);
-  S.listen($("trainingTuning"), "change", setMode);
+  S.listen(window, "studio:tuningchange", () => {
+    if ($("trainingMode").value === "fret") setMode();
+  });
   S.listen($("trainingReference"), "click", () => S.audio.playNotes([69], { group: "training", duration: 1 }));
   S.listen($("rhythmTap"), "click", () => {
     if (!question || question.mode !== "rhythm" || question.answered) return;

@@ -231,13 +231,42 @@ p {
 .appbar-actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: end;
   gap: 8px;
+  max-width: 100%;
+}
+
+.appbar-instrument {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.appbar-tuning {
+  width: 220px;
+}
+
+.appbar-instrument button {
+  flex-shrink: 0;
 }
 
 .appbar #themeToggle {
   order: 0;
   margin-left: 0;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+}
+
+#themeToggle .theme-icon-moon,
+[data-theme="light"] #themeToggle .theme-icon-sun {
+  display: none;
+}
+
+[data-theme="light"] #themeToggle .theme-icon-moon {
+  display: block;
 }
 
 .quiet-button {
@@ -400,28 +429,6 @@ h1:focus,
   margin-top: 20px;
   padding-top: 14px;
   border-top: 1px solid var(--border);
-}
-
-.instrument-bar {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: end;
-  gap: 12px;
-  padding: 15px 20px;
-}
-
-.instrument-bar .field {
-  width: 100%;
-}
-
-.instrument-bar .button-row {
-  justify-content: center;
-  margin-top: 0;
-}
-
-.instrument-bar .small-note {
-  margin: 0;
-  text-align: center;
 }
 
 .field {
@@ -668,25 +675,6 @@ button.note-badge[aria-pressed="true"],
 button.note-badge:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--accent), 0 1px 2px rgba(0, 0, 0, .25);
-}
-
-table.fretboard.left-handed {
-  direction: rtl;
-}
-
-table.fretboard.left-handed td,
-table.fretboard.left-handed th {
-  direction: ltr;
-}
-
-table.fretboard.left-handed .fret-line {
-  border-left: none;
-  border-right: 1px solid #5a3c1e73;
-}
-
-table.fretboard.left-handed .nut {
-  border-left: none;
-  border-right: 3px solid #372312cc;
 }
 
 .split-grid,
@@ -1543,6 +1531,20 @@ button.answer-wrong {
 
   .appbar-actions {
     gap: 5px;
+    width: 100%;
+  }
+
+  .appbar-instrument {
+    flex: 1 1 100%;
+    gap: 5px;
+  }
+
+  .appbar-tuning {
+    flex: 1;
+  }
+
+  .appbar #themeToggle {
+    margin-left: auto;
   }
 
   .breadcrumb {
@@ -1625,15 +1627,6 @@ button.answer-wrong {
 
   .toolbar {
     margin: 15px 0;
-  }
-
-  .instrument-bar {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .instrument-bar .field {
-    max-width: none;
   }
 
   .view-toggle {

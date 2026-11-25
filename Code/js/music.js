@@ -109,7 +109,8 @@
   function tuningLabel(id) {
     const tuning = definition(tunings, id);
     const notes = [...tuning.midi].reverse().map(midi => noteName(midi));
-    return `${tuning.name} (${notes.join(" ")})`;
+    const isNoteSequence = tuning.name.replace(/\s+/g, "").toUpperCase() === notes.join("");
+    return isNoteSequence ? tuning.name : `${tuning.name} (${notes.join(" ")})`;
   }
 
   function pitches(root, steps) {
@@ -146,8 +147,49 @@
     return notes;
   }
 
-  function voicings(root, id) {
-    definition(chords, id);
+  function tunedVoicing(shape, root, chord, tuning) {
+    const open = [...tuning.midi].reverse();
+    const standard = [...tunings[0].midi].reverse();
+    let adjusted = shape.frets.map((fret, string) => fret < 0 ? -1 : fret + standard[string] - open[string]);
+    if (adjusted.every(fret => fret < 0 || fret >= 12)) adjusted = adjusted.map(fret => fret < 0 ? -1 : fret - 12);
+    const required = pitches(root, chord.steps.filter(step => !shape.omitted.includes(step)));
+    let best = null;
+    // Drop duplicate tones when a retuned shape needs more than four fingers.
+    for (let mask = 0;mask < 64;mask++) {
+      const frets = adjusted.map((fret, string) => mask & (1 << string) ? fret : -1);
+      if (frets.some(fret => fret < -1 || fret > 24)) continue;
+      const tones = frets.flatMap((fret, string) => fret < 0 ? [] : [mod(open[string] + fret)]);
+      if (!required.every(pitch => tones.includes(pitch))) continue;
+      const positive = frets.filter(fret => fret > 0);
+      if (positive.length && Math.max(...positive) - Math.min(...positive) > 4) continue;
+      const fingers = Array(6).fill(0);
+      let finger = 0;
+      for (const fret of [...new Set(positive)].sort((a, b) => a - b)) {
+        let barre = false;
+        frets.forEach((value, string) => {
+          if (value < fret) barre = false;
+          if (value === fret) {
+            if (!barre) { finger++; barre = true; }
+            fingers[string] = finger;
+          }
+        });
+      }
+      if (finger > 4) continue;
+      if (!best || tones.length > best.count || tones.length === best.count && finger < best.fingerCount) {
+        best = { frets, fingers, count: tones.length, fingerCount: finger };
+      }
+    }
+    if (!best) return null;
+    const base = best.frets.includes(0) ? 0 : Math.min(...best.frets.filter(fret => fret > 0));
+    return {
+      ...shape, name: base === 0 ? "Open position" : `${tuning.name} / fret ${base}`,
+      frets: best.frets, fingers: best.fingers, barre: base
+    };
+  }
+
+  function voicings(root, id, tuningId = "standard") {
+    const chord = definition(chords, id);
+    const tuning = definition(tunings, tuningId);
     const results = openShapes.filter(shape => shape[0] === mod(root) && shape[1] === id)
       .map(shape => ({ name: "Open position", frets: shape[2], fingers: shape[3], barre: 0, omitted: shape[4] || [] }));
     const movable = shapes.filter(shape => shape[0] === id).map(shape => {
@@ -163,7 +205,13 @@
     for (const shape of movable) {
       if (!results.some(result => result.frets.join(",") === shape.frets.join(","))) results.push(shape);
     }
-    return results;
+    if (tuning.id === "standard") return results;
+    const tuned = [];
+    for (const shape of results) {
+      const adjusted = tunedVoicing(shape, root, chord, tuning);
+      if (adjusted && !tuned.some(result => result.frets.join(",") === adjusted.frets.join(","))) tuned.push(adjusted);
+    }
+    return tuned;
   }
 
   const aliases = {

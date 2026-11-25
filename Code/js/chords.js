@@ -15,14 +15,15 @@
     return node;
   }
 
-  function diagram(shape, chordRoot, name) {
+  function diagram(shape, chordRoot, name, tuning) {
+    const openMidi = [...tuning.midi].reverse();
     const svg = svgNode("svg", { viewBox: "0 0 230 260", role: "img" });
-    svg.append(svgNode("title", {}, `${name}, ${shape.name}. Low E to high E frets: ${shape.frets.map(fret => fret < 0 ? "muted" : fret).join(", ")}.`));
+    svg.append(svgNode("title", {}, `${name}, ${shape.name}. Low ${M.noteName(openMidi[0])} to high ${M.noteName(openMidi[5])} frets: ${shape.frets.map(fret => fret < 0 ? "muted" : fret).join(", ")}.`));
     const positive = shape.frets.filter(fret => fret > 0);
     const start = Math.min(...positive) > 1 ? Math.min(...positive) : 1;
     for (let string = 0;string < 6;string++) {
       svg.append(svgNode("line", { x1: 40 + string * 30, x2: 40 + string * 30, y1: 50, y2: 215, stroke: "currentColor", opacity: 0.4, "stroke-width": 1.8 - string * 0.15 }));
-      svg.append(svgNode("text", { x: 40 + string * 30, y: 244, "text-anchor": "middle", fill: "currentColor", "font-size": 11 }, ["E", "A", "D", "G", "B", "E"][string]));
+      svg.append(svgNode("text", { x: 40 + string * 30, y: 244, "text-anchor": "middle", fill: "currentColor", "font-size": 11 }, M.noteName(openMidi[string])));
     }
     for (let fret = 0;fret <= 5;fret++) {
       svg.append(svgNode("line", { x1: 40, x2: 190, y1: 50 + fret * 33, y2: 50 + fret * 33, stroke: "currentColor", opacity: fret === 0 && start === 1 ? 0.8 : 0.3, "stroke-width": fret === 0 && start === 1 ? 4 : 1 }));
@@ -41,7 +42,6 @@
       const y = 50 + (fret - start + 0.5) * 33;
       svg.append(svgNode("line", { x1: 40 + strings[0] * 30, x2: 40 + strings[strings.length - 1] * 30, y1: y, y2: y, stroke: "var(--accent)", "stroke-width": 15, "stroke-linecap": "round", opacity: 0.8 }));
     }
-    const openMidi = [...M.tunings[0].midi].reverse();
     shape.frets.forEach((fret, string) => {
       const x = 40 + string * 30;
       if (fret <= 0) {
@@ -81,19 +81,36 @@
     S.options(inversion, selected.steps.map((_, index) => ({
       value: index, label: ["Root position", "First inversion", "Second inversion", "Third inversion"][index]
     })), 0);
+    renderDiagrams();
+  }
+
+  function renderDiagrams() {
+    S.audio.stop("harmony");
+    const pitch = Number(root.value);
+    const selected = M.definition(kind === "chord" ? M.chords : M.scales, type.value);
+    const tuning = S.tuning;
+    const midi = [...tuning.midi].reverse();
     const diagrams = document.getElementById("chordDiagrams");
     diagrams.replaceChildren();
     document.getElementById("diagramHelp").hidden = kind !== "chord";
+    document.getElementById("diagramHelp").textContent =
+      `${tuning.name} tuning, low ${M.noteName(midi[0])} on the left. Numbers are fretting fingers: ` +
+      "1 index, 2 middle, 3 ring, 4 little finger. o = open, x = do not play. " +
+      "Playback inversions change the audio, not these guitar shapes. Enharmonic notes use " +
+      "simple sharp/flat names; degrees retain the chord or scale's interval spelling.";
     if (kind === "chord") {
-      for (const shape of M.voicings(pitch, selected.id)) {
+      const shapes = M.voicings(pitch, selected.id, tuning.id);
+      if (!shapes.length) {
+        diagrams.append(S.element("p", `No playable shapes are available for this chord in ${tuning.name}. Open it on the fretboard to explore its notes.`, "small-note"));
+      }
+      for (const shape of shapes) {
         const card = S.element("div", undefined, "card diagram-card");
-        card.append(S.element("h3", shape.name), diagram(shape, pitch, M.noteName(pitch) + selected.symbol));
+        card.append(S.element("h3", shape.name), diagram(shape, pitch, M.noteName(pitch) + selected.symbol, tuning));
         if (shape.omitted.length) card.append(S.element("p", "This common voicing omits the fifth.", "small-note"));
         const button = S.element("button", "Hear this shape");
         button.type = "button";
         button.setAttribute("aria-label", `Hear ${M.noteName(pitch) + selected.symbol}, ${shape.name}`);
         S.listen(button, "click", () => {
-          const midi = [...M.tunings[0].midi].reverse();
           return S.audio.playNotes(shape.frets.flatMap((fret, index) => fret < 0 ? [] : [midi[index] + fret]),
             { spacing: 0.045, group: "harmony" });
         });
@@ -118,6 +135,7 @@
     S.listen(button, "click", () => setKind(button.dataset.libraryKind)));
   S.listen(root, "change", render);
   S.listen(type, "change", render);
+  S.listen(window, "studio:tuningchange", renderDiagrams);
   S.listen(document.getElementById("playHarmony"), "click", () => {
     const pitch = Number(root.value);
     const selected = M.definition(kind === "chord" ? M.chords : M.scales, type.value);

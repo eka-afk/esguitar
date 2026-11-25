@@ -45,8 +45,25 @@
             class="breadcrumb-divider">/</span><span id="sectionLabel">Fretboard</span></div>
         <div class="appbar-actions">
           <a class="timer-badge" id="timerBadge" href="#practice" hidden></a>
-          <button class="quiet-button" id="stopAudio" type="button">Stop audio</button>
-          <button class="quiet-button" id="themeToggle" type="button">Light theme</button>
+          <div class="appbar-instrument">
+            <div class="field appbar-tuning"><label for="tuningSelect">Tuning (low to high)</label><select
+                id="tuningSelect" title="Shared tuning for all sections"></select></div>
+            <button class="quiet-button" id="stopAudio" type="button">Stop audio</button>
+          </div>
+          <button class="quiet-button" id="themeToggle" type="button"
+            aria-label="Switch to light theme" title="Switch to light theme">
+            <svg class="theme-icon-sun" width="20" height="20" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              aria-hidden="true" focusable="false">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+            <svg class="theme-icon-moon" width="20" height="20" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M21 12A9 9 0 1 1 12 3a9 9 0 0 0 9 9Z" />
+            </svg>
+          </button>
         </div>
       </header>
 
@@ -65,14 +82,6 @@
             </div>
           </div>
 
-          <div class="card instrument-bar">
-            <label class="field compact">Tuning (low to high)<select id="tuningSelect"></select></label>
-            <div class="button-row" role="group" aria-label="Instrument options">
-              <button id="btnLeftHanded" type="button" aria-pressed="false">Left-handed</button>
-              <button id="btnSound" type="button" aria-pressed="false">Note sound: off</button>
-            </div>
-            <p class="small-note">Tap or click a note for its pitch. Turn sound on to hear it.</p>
-          </div>
           <div class="controls card">
             <div class="ctl-row">
               <span class="ctl-label">Show notes</span>
@@ -90,7 +99,7 @@
                 <select id="rootNote" aria-label="Fretboard root note"></select>
                 <select id="explorerType" aria-label="Fretboard explorer type">
                   <option value="none">None</option>
-                  <option value="noteOnly">Only that note</option>
+                  <option value="noteOnly">Note</option>
                   <option value="scale">Scale</option>
                   <option value="chord">Chord</option>
                 </select>
@@ -123,6 +132,7 @@
                   aria-pressed="true">Fit all</button>
                 <button class="viewbtn" id="btnRotate" type="button"
                   aria-pressed="false">Rotate</button>
+                <button id="btnSound" type="button" aria-pressed="false">Note sound: off</button>
                 <label class="ctl-group ctl-color"><span class="tb-label">Note highlight</span><input
                     type="color" id="activeColor" title="Fretboard note highlight color" /></label>
               </div>
@@ -143,7 +153,7 @@
               aria-label="Interactive guitar fretboard" aria-describedby="boardHelp"></div>
             <p id="boardHelp" class="small-note board-help">The fretboard always fits the chosen
               range, including rotated and saved views. Choose fewer frets for larger notes, or
-              Rotate for a vertical view.</p>
+              Rotate for a vertical view. Turn Note sound on to hear notes as you tap or click.</p>
             <div class="board-caption">
               <p id="noteInfo" class="small-note" role="status">Tap or click a note to see its pitch
                 and interval.</p><button id="identifySelected" type="button" hidden>Identify selected
@@ -183,7 +193,7 @@
             <div class="rows" id="rows"></div>
           </details>
           <div class="section-footer"><button id="btnReset" class="text-button" type="button">Reset
-              fretboard &amp; theme</button><span>Saved views and other sections are not
+              fretboard, tuning &amp; theme</button><span>Saved views and practice data are not
               reset.</span></div>
         </section>
 
@@ -362,8 +372,7 @@
                 id="trainingLevel">
                 <option value="beginner">Starter set</option>
                 <option value="all">Full set</option>
-              </select></label><label class="field" id="trainingTuningField" hidden>Tuning (low to high)<select
-                id="trainingTuning"></select></label><button class="primary" id="newQuestion"
+              </select></label><button class="primary" id="newQuestion"
               type="button">New question</button></div>
           <div class="card training-card">
             <p class="panel-kicker" id="trainingScore">0 correct / 0 answered</p>
@@ -407,8 +416,7 @@
             <div class="card tuner-card">
               <p class="panel-kicker">START IN TUNE</p>
               <h2>Guitar tuner</h2>
-              <div class="form-row"><label class="field grow">Tuning (low to high)<select
-                    id="tunerTuning"></select></label><label class="field">A4 reference (Hz)<input
+              <div class="form-row"><label class="field">A4 reference (Hz)<input
                     id="tunerReference" type="number" min="430" max="450"
                     value="440" /></label><label class="field">Listen for<select
                     id="tunerTarget"></select></label></div>

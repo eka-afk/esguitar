@@ -103,6 +103,14 @@ async function color(page, selector, value) {
   }, value);
 }
 
+function relativeLuminance(color) {
+  const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(channel => {
+    const value = Number(channel) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 async function playback(page) {
   await expect.poll(() => page.evaluate(() => GuitarStudio.audio.context?.state)).toBe("running");
   return page.evaluate(() => globalThis.__audioCalls.filter(call => call.kind === "notes").at(-1));
@@ -150,6 +158,114 @@ test("navigation, history, skip link, invalid routes, theme and global stop", as
   await page.evaluate(() => { location.hash = "missing-section"; });
   await expect(page).toHaveURL(/#fretboard$/);
   await errorMessage(page, "does not exist");
+});
+
+test("theme toggle: action icons and accessible labels follow saved themes and custom colors", async ({ page }) => {
+  const toggle = page.locator("#themeToggle");
+  await expect(toggle).toHaveText("");
+  await expect(toggle).toHaveAccessibleName("Switch to light theme");
+  await expect(toggle).toHaveAttribute("title", "Switch to light theme");
+  await expect(toggle.locator(".theme-icon-sun")).toBeVisible();
+  await expect(toggle.locator(".theme-icon-moon")).toBeHidden();
+  await toggle.focus();
+  await toggle.press("Enter");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await expect(toggle).toHaveAccessibleName("Switch to dark theme");
+  await expect(toggle).toHaveAttribute("title", "Switch to dark theme");
+  await expect(toggle.locator(".theme-icon-moon")).toBeVisible();
+  await expect(toggle.locator(".theme-icon-sun")).toBeHidden();
+  await reload(page);
+  await expect(toggle).toHaveText("");
+  await expect(toggle).toHaveAccessibleName("Switch to dark theme");
+  await expect(toggle.locator(".theme-icon-moon")).toBeVisible();
+  await page.locator("details").filter({ has: page.locator("#rows") }).locator("summary").click();
+  await color(page, "#pageColor", "#111914");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(toggle).toHaveAccessibleName("Switch to light theme");
+  await expect(toggle.locator(".theme-icon-sun")).toBeVisible();
+  await expect(toggle.locator(".theme-icon-moon")).toBeHidden();
+});
+
+test("shared tuning: header drives every section, persists, and invalidates only fret questions", async ({ page }) => {
+  await page.evaluate(() => localStorage.setItem("esguitar.tuner.v1", JSON.stringify({ tuning: "openG", reference: 442 })));
+  await page.locator("#tuningSelect").selectOption("dadgad");
+  await reload(page);
+  await expect(page.locator('#tuningSelect option[value="dadgad"]')).toHaveText("DADGAD");
+  await expect(page.locator("#tunerReference")).toHaveValue("442");
+  await expect(page.getByLabel("Tuning (low to high)", { exact: true })).toHaveCount(1);
+  for (const section of ["fretboard", "chords", "practice", "learn", "training", "tools", "care"]) {
+    await go(page, section);
+    await expect(page.locator(".appbar #tuningSelect")).toBeVisible();
+    await expect(page.locator("#tuningSelect")).toHaveValue("dadgad");
+  }
+  await expect(page.locator("#referenceTones button")).toHaveText(["D2", "A2", "D3", "G3", "A3", "D4"]);
+  await expect(page.locator("#diagramHelp")).toContainText("DADGAD tuning");
+  await go(page, "training");
+  await page.locator("#trainingMode").selectOption("fret");
+  await page.evaluate(() => { Math.random = () => 0.2; });
+  await page.locator("#newQuestion").click();
+  await expect(page.locator("#trainingPrompt")).toContainText("String 2 (A3), fret 1");
+  await page.locator("#tuningSelect").selectOption("openG");
+  await expect(page.locator("#trainingAnswers button")).toHaveCount(0);
+  await expect(page.locator("#replayQuestion")).toBeDisabled();
+  await page.locator("#newQuestion").click();
+  await expect(page.locator("#trainingPrompt")).toContainText("String 2 (B3), fret 1");
+  await page.locator('[data-answer="0"]').click();
+  await expect(page.locator("#trainingFeedback")).toContainText("That's it.");
+  await page.locator("#trainingMode").selectOption("interval");
+  await page.locator("#newQuestion").click();
+  await page.locator("#tuningSelect").selectOption("dropD");
+  await expect(page.locator("#replayQuestion")).toBeEnabled();
+  await reload(page);
+  await expect(page.locator("#tuningSelect")).toHaveValue("dropD");
+  await expect(page.locator("#referenceTones button").first()).toHaveText("D2");
+  await expect(page.locator("#tunerReference")).toHaveValue("442");
+});
+
+for (const width of [375, 959, 1440]) {
+  test(`light theme: bright panels and readable toolbar labels at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const darkPanel = await page.locator(".controls").evaluate(el => getComputedStyle(el).backgroundColor);
+    await page.locator("#themeToggle").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    for (const section of ["fretboard", "chords", "practice", "learn", "training", "tools", "care"]) {
+      await go(page, section);
+      const panels = await page.locator("[data-page]:visible .card:not(.board-card):visible").evaluateAll(elements =>
+        elements.map(el => getComputedStyle(el).backgroundColor));
+      expect(panels.length, `${section}: visible panels`).toBeGreaterThan(0);
+      for (const background of panels) {
+        expect(relativeLuminance(background), `${section}: light panel luminance`).toBeGreaterThan(0.9);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+    await go(page, "fretboard");
+    const labels = await page.locator(".appbar-tuning, .controls .ctl-label")
+      .evaluateAll(elements => elements.map(el => ({
+        text: el.textContent.trim(),
+        foreground: getComputedStyle(el).color,
+        background: getComputedStyle(el.closest(".card") || document.body).backgroundColor
+      })));
+    for (const label of labels) {
+      const contrast = (relativeLuminance(label.background) + 0.05) / (relativeLuminance(label.foreground) + 0.05);
+      expect(contrast, `${label.text}: text contrast`).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.locator("#themeToggle").click();
+    await expect(page.locator(".controls")).toHaveCSS("background-color", darkPanel);
+  });
+}
+
+test("light theme: custom page colors keep bright panels after reload", async ({ page }) => {
+  await page.locator("details").filter({ has: page.locator("#rows") }).locator("summary").click();
+  for (const pageColor of ["#eeeeee", "#f4e3c9"]) {
+    await color(page, "#pageColor", pageColor);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+    const panel = await page.locator(".controls").evaluate(el => getComputedStyle(el).backgroundColor);
+    const background = await page.locator("body").evaluate(el => getComputedStyle(el).backgroundColor);
+    expect(relativeLuminance(panel)).toBeGreaterThan(relativeLuminance(background));
+    await reload(page);
+    await expect(page.locator("#pageColor")).toHaveValue(pageColor);
+    await expect(page.locator(".controls")).toHaveCSS("background-color", panel);
+  }
 });
 
 for (const [tuning, open] of Object.entries(tunings)) {
@@ -241,6 +357,45 @@ for (const width of [320, 687, 959, 1440]) {
   });
 }
 
+test("fretboard: explorer keeps inactive notes white and playable in both themes", async ({ page }) => {
+  await color(page, "#activeColor", "#1f5c82");
+  await page.locator("#rootNote").selectOption("0");
+  for (const theme of ["dark", "light"]) {
+    if (theme === "light") await page.locator("#themeToggle").click();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+    for (const [mode, definition, pitches] of [
+      ["noteOnly", null, [0]],
+      ["scale", "major", scales.major[0]],
+      ["chord", "minor", chords.minor[1]]
+    ]) {
+      await page.locator("#explorerType").selectOption(mode);
+      if (definition) await page.locator("#explorerDef").selectOption(definition);
+      await expect(page.locator("#board .note-badge:visible")).toHaveCount(150);
+      const notes = await page.locator("#board .note-badge").evaluateAll(buttons => buttons.map(button => {
+        const style = getComputedStyle(button);
+        return {
+          pitch: Number(button.dataset.pc), background: style.backgroundColor,
+          foreground: style.color, opacity: style.opacity
+        };
+      }));
+      for (const note of notes) {
+        const active = pitches.includes(note.pitch);
+        expect(note.background, `${theme}/${mode}/${note.pitch}`).toBe(
+          active ? "rgb(31, 92, 130)" : "rgb(255, 255, 255)");
+        if (!active) {
+          expect(note.opacity).toBe("1");
+          const contrast = (relativeLuminance(note.background) + 0.05) / (relativeLuminance(note.foreground) + 0.05);
+          expect(contrast).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  }
+  await page.locator("#btnSound").click();
+  await page.locator('[data-note-id="s0_f1"]').click();
+  await expect(page.locator("#noteInfo")).toContainText("F4");
+  expect((await playback(page)).notes).toEqual([65]);
+});
+
 test("fretboard: display modes, keyboard selection and chord-finder handoff", async ({ page }) => {
   for (const id of ["btnNatural", "btnSharp", "btnColorful", "btnSelectNotes"]) {
     await page.locator(`#${id}`).click();
@@ -260,7 +415,7 @@ test("fretboard: display modes, keyboard selection and chord-finder handoff", as
   await expect(page.locator("#harmonyTitle")).toHaveText("C");
 });
 
-test("fretboard: all range choices, rotation, handedness, labels and root emphasis", async ({ page }) => {
+test("fretboard: all range choices, rotation, labels and root emphasis", async ({ page }) => {
   await page.locator("#btnRange1").click();
   await expect(page.locator("#board .note-badge")).toHaveCount(78);
   await page.locator("#btnRange2").click();
@@ -279,8 +434,6 @@ test("fretboard: all range choices, rotation, handedness, labels and root emphas
   }
   await page.locator("#fretStartSel").selectOption("5");
   await page.locator("#fretEndSel").selectOption("12");
-  await page.locator("#btnLeftHanded").click();
-  await expect(page.locator("#board table")).toHaveClass(/left-handed/);
   await page.locator("#btnRotate").click();
   await expect(page.locator("#btnRotate")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#btnFit").click();
@@ -293,11 +446,11 @@ test("fretboard: all range choices, rotation, handedness, labels and root emphas
   await page.locator("#explorerType").selectOption("noteOnly");
   await page.locator("#rootNote").selectOption("0");
   await page.locator("#btnLabelDegrees").click();
-  await expect(page.locator("#board .note-badge").first()).toHaveText("R");
+  await expect(page.locator('#board .note-badge[data-pc="0"]').first()).toHaveText("R");
   await page.locator("#btnRootEmph").click();
   await expect(page.locator("#board .note-badge.is-root").first()).toBeVisible();
   await page.locator("#btnLabelNames").click();
-  await expect(page.locator("#board .note-badge").first()).toHaveText("C");
+  await expect(page.locator('#board .note-badge[data-pc="0"]').first()).toHaveText("C");
   await page.locator("#btnClearExplorer").click();
   await expect(page.locator("#explorerType")).toHaveValue("none");
 });
@@ -341,6 +494,8 @@ test("fretboard: each color editor, note-order button and drag handle", async ({
 });
 
 test("fretboard: saved-view persistence, load, cancel/delete, validation and reset", async ({ page }) => {
+  await expect(page.locator(".instrument-bar, #btnLeftHanded")).toHaveCount(0);
+  await expect(page.locator(".fretboard-head .view-toggle #btnSound")).toBeVisible();
   await page.locator("#saveView").click();
   await errorMessage(page, "name before saving");
   await page.locator("#loadView").click();
@@ -348,7 +503,7 @@ test("fretboard: saved-view persistence, load, cancel/delete, validation and res
   await page.locator("#deleteView").click();
   await errorMessage(page, "Choose a saved view");
   await page.locator("#tuningSelect").selectOption("dropD");
-  await page.locator("#btnLeftHanded").click();
+  await page.locator("#btnSound").click();
   await page.locator("#btnRange1").click();
   await page.locator("#explorerType").selectOption("scale");
   await page.locator("#explorerDef").selectOption("lydian");
@@ -360,13 +515,35 @@ test("fretboard: saved-view persistence, load, cancel/delete, validation and res
   await page.locator("#saveView").click();
   await page.locator("#btnReset").click({ noWaitAfter: true });
   await expect(page.locator("#tuningSelect")).toHaveValue("standard");
+  await expect(page.locator("#referenceTones button").first()).toHaveText("E2");
+  await expect(page.locator("#diagramHelp")).toContainText("Standard tuning");
+  await expect(page.locator("#btnSound")).toHaveAttribute("aria-pressed", "false");
+  await page.evaluate(() => {
+    const instrument = JSON.parse(localStorage.getItem("esguitar.instrument.v1"));
+    localStorage.setItem("esguitar.instrument.v1", JSON.stringify({ ...instrument, left: true }));
+    const views = JSON.parse(localStorage.getItem("esguitar.views.v1"));
+    views[0].left = true;
+    views[0].showInactive = false;
+    localStorage.setItem("esguitar.views.v1", JSON.stringify(views));
+  });
   await reload(page);
+  const positions = await page.locator("#board").evaluate(board => ({
+    open: board.querySelector('[data-note-id="s0_f0"]').getBoundingClientRect().left,
+    last: board.querySelector('[data-note-id="s0_f24"]').getBoundingClientRect().left
+  }));
+  expect(positions.open).toBeLessThan(positions.last);
   await page.locator("#savedViews").selectOption({ label: "Audit view" });
   await page.locator("#loadView").click();
   await expect(page.locator("#tuningSelect")).toHaveValue("dropD");
+  await expect(page.locator("#referenceTones button").first()).toHaveText("D2");
+  await expect(page.locator("#diagramHelp")).toContainText("Drop D tuning");
   await expect(page.locator("#rootNote")).toHaveValue("2");
   await expect(page.locator("#explorerDef")).toHaveValue("lydian");
-  for (const id of ["btnLeftHanded", "btnRange1", "btnLabelDegrees", "btnRootEmph", "btnRotate"]) {
+  await expect(page.locator("#board .note-badge:visible")).toHaveCount(78);
+  await expect(page.locator('#board .note-badge[data-pc="0"]').first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.locator("#board table")).not.toHaveClass(/left-handed/);
+  await expect(page.locator("#board table")).toHaveCSS("direction", "ltr");
+  for (const id of ["btnSound", "btnRange1", "btnLabelDegrees", "btnRootEmph", "btnRotate"]) {
     await expect(page.locator(`#${id}`)).toHaveAttribute("aria-pressed", "true");
   }
   page.once("dialog", dialog => dialog.dismiss());
@@ -429,6 +606,31 @@ for (let root = 0; root < 12; root++) {
   });
 }
 
+test("library: alternate tunings update diagrams and actual pitches without resetting inversions", async ({ page }) => {
+  await go(page, "chords");
+  await page.locator("#harmonyRoot").selectOption("7");
+  await page.locator("#harmonyInversion").selectOption("1");
+  for (const [tuning, open] of Object.entries(tunings).filter(([id]) => id !== "standard")) {
+    await page.locator("#tuningSelect").selectOption(tuning);
+    await expect(page.locator("#harmonyInversion")).toHaveValue("1");
+    const cards = page.locator("#chordDiagrams .diagram-card");
+    expect(await cards.count()).toBeGreaterThan(0);
+    for (const card of await cards.all()) {
+      expect(await card.locator('svg text[y="244"]').allTextContents()).toEqual([...open].reverse().map(midi => names[mod(midi)]));
+      const title = await card.locator("svg title").textContent();
+      const frets = title.split("frets: ")[1].replace(/\.$/, "").split(", ");
+      await card.getByRole("button").click();
+      const notes = (await playback(page)).notes;
+      expect(notes).toEqual(frets.flatMap((fret, string) => fret === "muted" ? [] : [open[5 - string] + Number(fret)]));
+      expect([...new Set(notes.map(mod))].sort((a, b) => a - b)).toEqual([2, 7, 11]);
+    }
+    await page.locator("#exploreHarmony").click({ noWaitAfter: true });
+    await expect(page.locator("#tuningSelect")).toHaveValue(tuning);
+    await expect(page.locator("#boardTuning")).toContainText([...open].reverse().map(midiName).join(" "));
+    await go(page, "chords");
+  }
+});
+
 test("fretboard: every explorer definition has context-correct degree labels", async ({ page }) => {
   await page.locator("#rootNote").selectOption("0");
   await page.locator("#btnLabelDegrees").click();
@@ -442,7 +644,11 @@ test("fretboard: every explorer definition has context-correct degree labels", a
         [...steps].sort((a, b) => mod(a) - mod(b)).map(step => formula[steps.indexOf(step)]));
       const labels = await page.locator("#board .note-badge").evaluateAll(buttons =>
         buttons.map(button => ({ pitch: Number(button.dataset.pc), label: button.textContent })));
-      for (const note of labels) expect(note.label).toBe(formula[steps.findIndex(step => mod(step) === note.pitch)]);
+      for (const note of labels) {
+        const index = steps.findIndex(step => mod(step) === note.pitch);
+        const name = names[note.pitch] === flats[note.pitch] ? names[note.pitch] : names[note.pitch] + flats[note.pitch];
+        expect(note.label).toBe(index < 0 ? name : formula[index]);
+      }
       const special = {
         lydian: [6, "Augmented fourth"], dim: [6, "Diminished fifth"],
         dim7: [9, "Diminished seventh"], aug: [8, "Augmented fifth"], add9: [2, "Major ninth"]
@@ -645,7 +851,7 @@ test("training: every tuning and difficulty in the fretboard quiz", async ({ pag
   await go(page, "training");
   await page.locator("#trainingMode").selectOption("fret");
   for (const [tuning, pitches] of Object.entries(tunings)) {
-    await page.locator("#trainingTuning").selectOption(tuning);
+    await page.locator("#tuningSelect").selectOption(tuning);
     for (const level of ["beginner", "all"]) {
       await page.locator("#trainingLevel").selectOption(level);
       for (let string = 0; string < 6; string++) {
@@ -696,7 +902,7 @@ test("training: rhythm count-in, partial taps, keyboard taps, scoring, replay an
 test("tools: every tuning, tuner target and reference-tone button with calibration", async ({ page }) => {
   await go(page, "tools");
   for (const [tuning, open] of Object.entries(tunings)) {
-    await page.locator("#tunerTuning").selectOption(tuning);
+    await page.locator("#tuningSelect").selectOption(tuning);
     for (const target of ["auto", "0", "1", "2", "3", "4", "5"]) {
       await page.locator("#tunerTarget").selectOption(target);
       await expect(page.locator("#tunerTarget")).toHaveValue(target);
@@ -970,8 +1176,18 @@ test("storage: corrupt settings and failed saves are reported without false succ
 for (const width of [320, 375, 768, 1024, 1440]) {
   test(`responsive: every section fits a ${width}px viewport`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
+    await go(page, "practice");
+    await page.locator("#timerStart").click();
+    await expect(page.locator("#timerBadge")).toBeVisible();
     for (const section of ["fretboard", "chords", "practice", "learn", "training", "tools", "care"]) {
       await go(page, section);
+      await expect(page.locator("#tuningSelect")).toBeVisible();
+      const bounds = await page.locator(".appbar-instrument").evaluate(group => ({
+        tuning: group.querySelector("select").getBoundingClientRect().toJSON(),
+        stop: group.querySelector("button").getBoundingClientRect().toJSON()
+      }));
+      expect(bounds.tuning.right).toBeLessThanOrEqual(bounds.stop.left);
+      expect(Math.abs(bounds.tuning.bottom - bounds.stop.bottom)).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), section).toBeLessThanOrEqual(1);
     }
     await go(page, "fretboard");
