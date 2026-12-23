@@ -62,6 +62,61 @@
     }
   };
 
+  const backupKeys = [
+    "noteColorPicker.v4",
+    "noteColorPicker.settings.v3",
+    "esguitar.instrument.v1",
+    "esguitar.views.v1",
+    "esguitar.practice.v1",
+    "esguitar.sessions.v1",
+    "esguitar.timer.v1",
+    "esguitar.training.v1",
+    "esguitar.lessons.v1",
+    "esguitar.care.v1",
+    "esguitar.tuner.v1",
+    "esguitar.progression.v1"
+  ];
+
+  function exportData() {
+    const data = { app: "ES Guitar", version: 1, exportedAt: new Date().toISOString(), values: {} };
+    backupKeys.forEach(key => {
+      const raw = localStorage.getItem(key);
+      if (raw !== null) {
+        try { data.values[key] = JSON.parse(raw); } catch { /* Skip malformed saved data. */ }
+      }
+    });
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `es-guitar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    notify("Saved data exported.");
+  }
+
+  async function importData(file) {
+    let backup;
+    try {
+      backup = JSON.parse(await file.text());
+    } catch {
+      throw new Error("That file is not valid JSON.");
+    }
+    if (!backup || backup.app !== "ES Guitar" || backup.version !== 1 ||
+      !backup.values || typeof backup.values !== "object" || Array.isArray(backup.values)) {
+      throw new Error("This is not a supported ES Guitar backup.");
+    }
+    const keys = Object.keys(backup.values).filter(key => backupKeys.includes(key));
+    if (!keys.length) throw new Error("The backup contains no recognized ES Guitar settings.");
+    const count = keys.length;
+    if (!globalThis.confirm(`Restore ${count} saved data group${count === 1 ? "" : "s"}? Existing recognized settings will be replaced. Unrecognized data is ignored.`)) return;
+    keys.forEach(key => localStorage.setItem(key, JSON.stringify(backup.values[key])));
+    notify(`Restored ${count} saved data group${count === 1 ? "" : "s"}. Reloading settings.`);
+    setTimeout(() => location.reload(), 500);
+  }
+
   function element(tag, text, className) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
@@ -134,7 +189,7 @@
 
   Object.assign(studio, {
     notify, report, listen, store, element, options, roots, number,
-    navigate, explore, pressed
+    navigate, explore, pressed, exportData, importData
   });
   Object.defineProperty(studio, "page", { get: () => currentPage });
 
@@ -146,6 +201,16 @@
     window.dispatchEvent(new Event("studio:stop-audio"));
     studio.audio.stopAll();
     notify("Audio stopped.");
+  });
+  listen(document.getElementById("exportData"), "click", exportData);
+  listen(document.getElementById("importData"), "click", () => {
+    document.getElementById("importFile").click();
+  });
+  listen(document.getElementById("importFile"), "change", async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    await importData(file);
+    event.target.value = "";
   });
   window.addEventListener("hashchange", () => route(true));
   document.addEventListener("DOMContentLoaded", () => route());

@@ -128,8 +128,8 @@
                 <div class="tuning" id="boardTuning">Standard tuning: E2 A2 D3 G3 B3 E4</div>
               </div>
               <div class="view-toggle">
-                <button class="viewbtn active" id="btnFit" type="button"
-                  aria-pressed="true">Fit all</button>
+                <button class="viewbtn" id="btnFit" type="button"
+                  title="Fit the selected fret range inside this view">Fit all</button>
                 <button class="viewbtn" id="btnRotate" type="button"
                   aria-pressed="false">Rotate</button>
                 <button id="btnSound" type="button" aria-pressed="false">Note sound: off</button>
@@ -149,15 +149,16 @@
                     aria-label="End fret"></select></label>
               </div>
             </div>
+            <p id="boardHelp" class="small-note board-help">Select notes: tap on touch,
+              double-click with a mouse, or focus and press Space or Enter. Choose fewer frets for
+              larger notes, or Rotate for a vertical view. Turn Note sound on to hear notes.</p>
             <div class="board-scroll" id="board" tabindex="0" role="region"
               aria-label="Interactive guitar fretboard" aria-describedby="boardHelp"></div>
-            <p id="boardHelp" class="small-note board-help">The fretboard always fits the chosen
-              range, including rotated and saved views. Choose fewer frets for larger notes, or
-              Rotate for a vertical view. Turn Note sound on to hear notes as you tap or click.</p>
             <div class="board-caption">
               <p id="noteInfo" class="small-note" role="status">Tap or click a note to see its pitch
                 and interval.</p><button id="identifySelected" type="button" hidden>Identify selected
-                notes</button>
+                notes</button><button id="viewInLibrary" type="button" hidden>View in library
+                &nearr;</button>
             </div>
           </div>
           <div class="split-grid">
@@ -167,9 +168,8 @@
               <p id="intervalSummary" class="small-note">Choose a scale or chord in the explorer.
               </p>
               <div id="intervalChips" class="note-chips"></div>
-              <p class="small-note footnote">Select notes is the default: tap a position on a touch screen,
-                double-click with a mouse, or focus it and press Space or Enter. The open-string
-                column stays included in custom ranges.</p>
+              <p class="small-note footnote">The open-string column stays included in custom
+                ranges.</p>
             </div>
             <div class="card">
               <p class="panel-kicker">PICK UP WHERE YOU LEFT OFF</p>
@@ -308,6 +308,17 @@
             </div>
             <p id="practiceProgress" class="small-note" role="status"></p>
           </div>
+          <div class="card">
+            <div class="panel-heading-row">
+              <div>
+                <p class="panel-kicker">YOUR RECENT WORK</p>
+                <h2>Practice sessions</h2>
+              </div>
+              <button id="clearPracticeHistory" class="text-button" type="button">Clear history</button>
+            </div>
+            <p id="practiceHistorySummary" class="small-note"></p>
+            <div id="practiceHistory" class="practice-history"></div>
+          </div>
           <div class="tip-strip"><span class="tip-label">A GOOD RULE</span>
             <p>Choose a tempo where your playing feels relaxed. Three clean repetitions are more
               useful than one rushed run.</p>
@@ -373,7 +384,9 @@
                 <option value="beginner">Starter set</option>
                 <option value="all">Full set</option>
               </select></label><button class="primary" id="newQuestion"
-              type="button">New question</button></div>
+              type="button">New question</button><button id="practiceMissed"
+              type="button" aria-pressed="false">Practice missed types</button><button
+              id="resetTraining" class="quiet-button" type="button">Reset stats</button></div>
           <div class="card training-card">
             <p class="panel-kicker" id="trainingScore">0 correct / 0 answered</p>
             <h2 class="question-title" id="trainingPrompt">A better ear starts with one good listen.
@@ -412,10 +425,21 @@
                 together. Stay in the flow.</p>
             </div>
           </div>
+          <nav class="tool-jumps" aria-label="Jump to a guitar tool">
+            <button id="jumpTuner" type="button" data-tool-jump="tunerHeading">Tuner</button>
+            <button id="jumpTransposer" type="button"
+              data-tool-jump="transposerHeading">Transposer</button>
+            <button id="jumpCircle" type="button" data-tool-jump="circleHeading">Circle of
+              fifths</button>
+            <button id="jumpFinder" type="button" data-tool-jump="finderHeading">Chord
+              finder</button>
+            <button id="jumpProgression" type="button"
+              data-tool-jump="progressionHeading">Progression builder</button>
+          </nav>
           <div class="tools-grid">
             <div class="card tuner-card">
               <p class="panel-kicker">START IN TUNE</p>
-              <h2>Guitar tuner</h2>
+              <h2 id="tunerHeading" tabindex="-1">Guitar tuner</h2>
               <div class="form-row"><label class="field">A4 reference (Hz)<input
                     id="tunerReference" type="number" min="430" max="450"
                     value="440" /></label><label class="field">Listen for<select
@@ -439,7 +463,7 @@
             </div>
             <div class="card">
               <p class="panel-kicker">SAME MUSIC, A NEW KEY</p>
-              <h2>Key &amp; capo transposer</h2>
+              <h2 id="transposerHeading" tabindex="-1">Key &amp; capo transposer</h2>
               <label class="field">Chord progression<textarea id="transposeText" rows="3"
                   spellcheck="false">C F Am G</textarea></label>
               <div class="form-row"><label class="field">Original tonic<select
@@ -450,7 +474,7 @@
                 note names</label>
               <div class="button-row"><button class="primary" id="transposeRun"
                   type="button">Transpose</button><button id="copyTranspose" type="button">Copy
-                  result</button></div>
+                  sounding</button><button id="copyCapo" type="button">Copy capo shapes</button></div>
               <p class="output-label">SOUNDING CHORDS IN THE TARGET KEY</p><output
                 id="transposeResult" class="chord-output"></output>
               <p class="output-label">SHAPES TO PLAY WITH YOUR CAPO</p><output id="capoResult"
@@ -461,7 +485,7 @@
             </div>
             <div class="card">
               <p class="panel-kicker">SEE HOW KEYS CONNECT</p>
-              <h2>Circle of fifths</h2><label class="field compact">Key family<select
+              <h2 id="circleHeading" tabindex="-1">Circle of fifths</h2><label class="field compact">Key family<select
                   id="circleMode">
                   <option value="major">Major</option>
                   <option value="minor">Natural minor</option>
@@ -473,18 +497,19 @@
             </div>
             <div class="card">
               <p class="panel-kicker">PUT A NAME TO THE SOUND</p>
-              <h2>Chord finder</h2>
+              <h2 id="finderHeading" tabindex="-1">Chord finder</h2>
               <p class="small-note">Choose at least three different notes. Inversions share the same
                 chord name; the lowest note determines the bass.</p>
               <div id="finderNotes" class="note-picker" aria-label="Chord finder notes"></div><label
                 class="check-label"><input id="finderExtensions" type="checkbox" />Also show chords
-                with additional tones</label><button class="primary" id="findChords"
-                type="button">Find matching chords</button>
+                with additional tones</label>
+              <div class="button-row"><button class="primary" id="findChords" type="button">Find
+                  matching chords</button></div>
               <div id="chordMatches" class="match-results" role="status"></div>
             </div>
             <div class="card wide-card">
               <p class="panel-kicker">TURN THEORY INTO SOMETHING YOU CAN HEAR</p>
-              <h2>Progression builder</h2>
+              <h2 id="progressionHeading" tabindex="-1">Progression builder</h2>
               <div class="form-row"><label class="field">Key<select
                     id="progressionRoot"></select></label><label class="field">Mode<select
                     id="progressionMode">
@@ -500,7 +525,8 @@
                     type="number" min="40" max="240" value="80" /></label></div>
               <div id="progressionSlots" class="progression-slots"></div>
               <div class="button-row"><button id="addProgressionChord" type="button">Add
-                  chord</button><label class="check-label"><input id="progressionLoop"
+                  chord</button><button id="undoProgression" type="button" hidden>Undo
+                  change</button><label class="check-label"><input id="progressionLoop"
                     type="checkbox" checked />Loop</label><button class="primary"
                   id="progressionPlay" type="button">Play progression</button></div>
               <p id="progressionStatus" class="small-note" role="status">Four beats per chord.
@@ -533,7 +559,13 @@
         </section>
         <footer class="studio-footer"><span>ES GUITAR <span class="footer-divider">/</span> MADE FOR
             YOUR OWN RHYTHM.</span>
-          <p>No account. No uploads. Settings stay in this browser; clearing site data removes them.
+          <p>No account. No uploads. Settings stay in this browser.
+            <span class="button-row footer-data-actions">
+              <button id="exportData" class="text-button" type="button">Export saved data</button>
+              <button id="importData" class="text-button" type="button">Restore saved data</button>
+              <input id="importFile" type="file" accept=".json,application/json" hidden />
+            </span>
+            <span id="dataStatus" class="small-note" role="status"></span>
           </p>
         </footer>
       </main>

@@ -259,17 +259,18 @@
       description.append(S.element("strong", task.name), S.element("small", task.when +
         (care[task.id] ? ` / last done ${new Date(care[task.id]).toLocaleDateString()}` : " / not yet marked")));
       const done = care[task.id] && new Date(care[task.id]).toDateString() === new Date().toDateString();
-      const button = S.element("button", done ? "Done today" : "Mark done");
+      const button = S.element("button", done ? "Done today (undo)" : "Mark done");
       button.type = "button";
-      button.disabled = Boolean(done);
-      if (done) button.classList.add("active");
-      button.setAttribute("aria-label", `${done ? "Done today" : "Mark done"}: ${task.name}`);
+      S.pressed(button, Boolean(done));
+      button.setAttribute("aria-label", `${done ? "Undo today's completion for" : "Mark done"}: ${task.name}`);
       S.listen(button, "click", () => {
-        const next = { ...care, [task.id]: new Date().toISOString() };
+        const next = { ...care };
+        if (done) delete next[task.id];
+        else next[task.id] = new Date().toISOString();
         if (S.store.write(careKey, next)) {
           care = next;
           renderChecklist();
-          S.notify(`${task.name}: marked done.`);
+          S.notify(`${task.name}: ${done ? "marked not done today." : "marked done."}`);
         }
       });
       row.append(description, button);

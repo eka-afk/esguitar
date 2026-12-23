@@ -5,14 +5,18 @@
   const M = S.music;
   const $ = id => document.getElementById(id);
   const modes = ["interval", "chord", "note", "fret", "rhythm"];
-  const emptyStats = Object.fromEntries(modes.map(mode => [mode, { answered: 0, correct: 0, rhythmTotal: 0 }]));
+  const emptyStats = Object.fromEntries(modes.map(mode => [mode, { answered: 0, correct: 0, rhythmTotal: 0, misses: {} }]));
   const key = "esguitar.training.v1";
   const stats = S.store.read(key, emptyStats, value => value && modes.every(mode => {
     const item = value[mode];
     return item && [item.answered, item.correct, item.rhythmTotal].every(number => Number.isInteger(number) && number >= 0) &&
       item.correct <= item.answered && item.rhythmTotal <= item.answered * 100;
   }));
+  modes.forEach(mode => {
+    stats[mode].misses ||= {};
+  });
   let question = null;
+  let practiceMisses = false;
   let rhythmReady;
   let playbackId = 0;
   const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -24,6 +28,10 @@
     $("trainingScore").textContent = mode === "rhythm"
       ? `${score.answered ? Math.round(score.rhythmTotal / score.answered) : 0}% rhythm average / ${score.answered} rounds`
       : `${score.correct} correct / ${score.answered} answered`;
+    const misses = Object.entries(score.misses || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    $("trainingInstructions").dataset.missSummary = misses.length
+      ? `Missed most: ${misses.map(([label, count]) => `${label} (${count})`).join(", ")}`
+      : "";
   }
 
   function stopPlayback() {
@@ -84,6 +92,12 @@
     const score = stats[question.mode];
     score.answered++;
     if (correct) score.correct++;
+    if (!correct) {
+      const label = question.mode === "interval" ? M.intervals[Number(question.answer)] :
+        question.mode === "chord" ? M.chords.find(item => item.id === question.answer)?.name :
+        M.names[M.mod(Number(question.answer))];
+      if (label) score.misses[label] = (score.misses[label] || 0) + 1;
+    }
     S.store.write(key, stats);
     for (const option of $("trainingAnswers").children) {
       option.disabled = true;
@@ -124,7 +138,10 @@
     $("newQuestion").textContent = "New question";
     let choices = [];
     if (mode === "interval") {
-      const semitones = pick(full ? Array.from({ length: 13 }, (_, index) => index) : [3, 4, 5, 7, 12]);
+      const missEntries = Object.entries(stats.interval.misses || {}).sort((a, b) => b[1] - a[1]);
+      const missedSemitone = practiceMisses ? M.intervals.findIndex(label => label === missEntries[0]?.[0]) : -1;
+      const semitones = missedSemitone >= 0 ? missedSemitone :
+        pick(full ? Array.from({ length: 13 }, (_, index) => index) : [3, 4, 5, 7, 12]);
       const root = 48 + random(12);
       question.notes = [root, root + semitones];
       question.answer = String(semitones);
@@ -134,7 +151,9 @@
         .map(value => ({ value: String(value), label: M.intervals[value] }));
     } else if (mode === "chord") {
       const pool = full ? M.chords : M.chords.filter(chord => ["major", "minor", "dim", "aug"].includes(chord.id));
-      const chord = pick(pool);
+      const missEntry = Object.entries(stats.chord.misses || {}).sort((a, b) => b[1] - a[1])[0];
+      const missedChord = practiceMisses ? M.chords.find(chord => chord.name === missEntry?.[0]) : null;
+      const chord = missedChord || pick(pool);
       question.notes = M.chordMidi(random(12), chord.steps);
       question.answer = chord.id;
       question.explanation = `${chord.name}, built from ${chord.formula}.`;
@@ -202,6 +221,10 @@
       : mode === "fret" ? "Read the string and fret, then choose its note. String 1 is the highest string."
         : mode === "note" ? "Build pitch memory with an A4 reference. Sing the note back before naming it."
           : "Listen, then choose an answer. Intervals are played in ascending order. Replay as often as you need.";
+    const misses = Object.entries(stats[mode].misses || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    if (misses.length) {
+      $("trainingInstructions").textContent += ` Missed most: ${misses.map(([label, count]) => `${label} (${count})`).join(", ")}.`;
+    }
     updateScore();
   }
 
@@ -209,6 +232,18 @@
   S.listen($("replayQuestion"), "click", playQuestion);
   S.listen($("trainingMode"), "change", setMode);
   S.listen($("trainingLevel"), "change", setMode);
+  S.listen($("practiceMissed"), "click", () => {
+    practiceMisses = !practiceMisses;
+    S.pressed($("practiceMissed"), practiceMisses);
+    S.notify(practiceMisses ? "Missed types will be prioritized." : "Using the normal starter/full set.");
+  });
+  S.listen($("resetTraining"), "click", () => {
+    if (!globalThis.confirm("Reset ear-and-rhythm totals and missed-type history?")) return;
+    modes.forEach(mode => { stats[mode] = { answered: 0, correct: 0, rhythmTotal: 0, misses: {} }; });
+    S.store.write(key, stats);
+    setMode();
+    S.notify("Ear-and-rhythm statistics reset.");
+  });
   S.listen(window, "studio:tuningchange", () => {
     if ($("trainingMode").value === "fret") setMode();
   });

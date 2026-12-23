@@ -81,6 +81,12 @@
     return (preferFlats ? flats : sharps)[mod(pitch)];
   }
 
+  function keyNoteName(pitch, root) {
+    const flatKeys = new Set([1, 3, 5, 6, 8, 10]);
+    const preferFlats = flatKeys.has(mod(root));
+    return noteName(pitch, preferFlats);
+  }
+
   function midiName(midi) {
     return `${noteName(midi)}${Math.floor(midi / 12) - 1}`;
   }
@@ -303,7 +309,7 @@
   globalThis.GuitarStudio.music = {
     sharps, flats, names, degrees, intervals, tunings, scales, chords,
     circle: [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5],
-    mod, noteName, midiName, frequency, pitchFromFrequency, definition, tuningLabel,
+    mod, noteName, keyNoteName, midiName, frequency, pitchFromFrequency, definition, tuningLabel,
     pitches, degreeLabel, intervalName, chordMidi, voicings, parseChord, transpose, diatonic, findChords, scoreRhythm
   };
 })();

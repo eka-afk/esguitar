@@ -17,7 +17,7 @@
 
   function diagram(shape, chordRoot, name, tuning) {
     const openMidi = [...tuning.midi].reverse();
-    const svg = svgNode("svg", { viewBox: "0 0 230 260", role: "img" });
+    const svg = svgNode("svg", { viewBox: "-6 0 236 260", role: "img" });
     svg.append(svgNode("title", {}, `${name}, ${shape.name}. Low ${M.noteName(openMidi[0])} to high ${M.noteName(openMidi[5])} frets: ${shape.frets.map(fret => fret < 0 ? "muted" : fret).join(", ")}.`));
     const positive = shape.frets.filter(fret => fret > 0);
     const start = Math.min(...positive) > 1 ? Math.min(...positive) : 1;
@@ -28,7 +28,7 @@
     for (let fret = 0;fret <= 5;fret++) {
       svg.append(svgNode("line", { x1: 40, x2: 190, y1: 50 + fret * 33, y2: 50 + fret * 33, stroke: "currentColor", opacity: fret === 0 && start === 1 ? 0.8 : 0.3, "stroke-width": fret === 0 && start === 1 ? 4 : 1 }));
     }
-    if (start > 1) svg.append(svgNode("text", { x: 19, y: 71, fill: "currentColor", "font-size": 11 }, `${start}fr`));
+    if (start > 1) svg.append(svgNode("text", { x: 24, y: 71, "text-anchor": "end", fill: "currentColor", "font-size": 11 }, `${start}fr`));
     const groups = new Map();
     shape.frets.forEach((fret, string) => {
       if (fret <= 0) return;
@@ -72,7 +72,9 @@
       ? "Try each shape slowly. Sound one string at a time, then strum. A warm marker identifies a root note."
       : "Start and finish on the root. Sing each note, then play the same notes on the fretboard.";
     document.getElementById("harmonyNotes").replaceChildren(...selected.steps.map((step, index) => {
-      const chip = S.element("span", M.noteName(pitch + step), "note-token");
+      let noteLabel = M.keyNoteName(pitch + step, pitch);
+      if (kind === "chord" && selected.id === "dim7" && step === 9 && pitch === 0) noteLabel = "Bbb";
+      const chip = S.element("span", noteLabel, "note-token");
       if (step === 0) chip.classList.add("root-token");
       chip.append(S.element("small", formula[index]));
       return chip;
@@ -149,10 +151,11 @@
     if (event.detail.page !== "chords") S.audio.stop("harmony");
   });
   S.chords = {
-    show(pitch, quality) {
-      M.definition(M.chords, quality);
+    show(pitch, id, nextKind = "chord") {
+      if (nextKind !== "chord" && nextKind !== "scale") throw new Error("Choose a chord or scale.");
+      M.definition(nextKind === "scale" ? M.scales : M.chords, id);
       root.value = String(M.mod(pitch));
-      setKind("chord", quality);
+      setKind(nextKind, id);
       S.navigate("chords");
     }
   };

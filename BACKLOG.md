@@ -1,6 +1,6 @@
 # ES Guitar: feature inventory and improvement backlog
 
-Reviewed: 2026-11-10.
+Reviewed: 2026-12-23.
 
 This is the local product tracker. The review visited all seven sections of the
 live website and checked the relevant source. All backlog items below are
@@ -76,17 +76,17 @@ These are not time estimates or delivery commitments.
 
 | ID | Priority | Kind | Effort | Proposal | Status |
 | --- | --- | --- | --- | --- | --- |
-| ESG-01 | P1 | Protect data | M | Local backup and restore | Proposed |
+| ESG-01 | P1 | Protect data | M | Local backup and restore | Implemented |
 | ESG-02 | P1 | Simplify | M | Guided starting paths and optional basic controls | Proposed |
-| ESG-03 | P1 | Simplify/accessibility | M | Arrow-key fretboard navigation | Proposed |
+| ESG-03 | P1 | Simplify/accessibility | M | Arrow-key fretboard navigation | Implemented |
 | ESG-04 | P1 | Simplify/touch | S | Built-in larger-note practice views | Proposed |
-| ESG-05 | P1 | Add | M | Timed-session history and progress | Proposed |
+| ESG-05 | P1 | Add | M | Timed-session history and progress | Implemented |
 | ESG-06 | P2 | Simplify | S | Jump directly to a guitar tool | Proposed |
-| ESG-07 | P1 | Learning accuracy | M | Key-appropriate note spelling | Proposed |
+| ESG-07 | P1 | Learning accuracy | M | Key-appropriate note spelling | Partial |
 | ESG-08 | P2 | Simplify | M | Fretboard-to-library details and explicit context transfer | Proposed |
 | ESG-09 | P2 | Add | L | Scale-position and fingering diagrams | Proposed |
 | ESG-10 | P2 | Improve | M | Progression reordering and flexible durations | Proposed |
-| ESG-11 | P2 | Improve | M | Focused ear-training practice | Proposed |
+| ESG-11 | P2 | Improve | M | Focused ear-training practice | Implemented |
 | ESG-12 | P2 | Simplify | S | Rename and update saved views | Proposed |
 | ESG-13 | P2 | Add | M | Printable/exportable study sheets | Proposed |
 | ESG-14 | P3 | Distribution | L | Hosted HTTPS and installable offline app | Proposed |
@@ -94,11 +94,11 @@ These are not time estimates or delivery commitments.
 
 ### ESG-01: Local backup and restore
 
-- [ ] Export a versioned file containing only this app's recognized saved data,
+- [x] Export a versioned file containing only this app's recognized saved data,
   including views, preferences, practice targets, training totals and care dates.
-- [ ] Validate imports and preview their effect before confirmation; report
+- [x] Validate imports and preview their effect before confirmation; report
   malformed or unsupported data without changing existing settings.
-- [ ] Verify round-trip restoration in a fresh browser context.
+- [x] Verify round-trip restoration in a fresh browser context.
 - Decision before building: whether restore replaces data or merges it. Do not
   silently overwrite existing views or export unrelated browser-storage keys.
 
@@ -115,12 +115,12 @@ These are not time estimates or delivery commitments.
 
 ### ESG-03: Arrow-key fretboard navigation
 
-- [ ] Make Tab enter/leave the note grid instead of visiting every note.
-- [ ] Use arrow keys to move between visible strings/frets; keep Space/Enter
+- [x] Make Tab enter/leave the note grid instead of visiting every note.
+- [x] Use arrow keys to move between visible strings/frets; keep Space/Enter
   selection and existing pitch/audio behavior.
-- [ ] Preserve sensible focus after filtering or changing range, and make
+- [x] Preserve sensible focus after filtering or changing range, and make
   navigation match the visual layout in left-handed and rotated views.
-- [ ] Cover the behavior with keyboard regression tests.
+- [x] Cover the behavior with keyboard regression tests.
 
 ### ESG-04: Built-in larger-note practice views
 
@@ -135,11 +135,11 @@ These are not time estimates or delivery commitments.
 
 ### ESG-05: Timed-session history and progress
 
-- [ ] Record completed timed sessions with date, exercise, timer duration and
+- [x] Record completed timed sessions with date, exercise, timer duration and
   relevant tempo settings; optionally allow a short practice note.
-- [ ] Show recent sessions and a simple weekly summary.
-- [ ] Handle pause/resume, reload and completion without duplicate records.
-- [ ] Provide deletion and include the new data in backup/restore.
+- [x] Show recent sessions and a simple weekly summary.
+- [x] Handle pause/resume, reload and completion without duplicate records.
+- [x] Provide deletion and include the new data in backup/restore.
 - Label these as timed sessions, not proof of minutes actually spent playing.
   Streaks and gamification are optional, not part of the initial scope.
 
@@ -194,12 +194,12 @@ These are not time estimates or delivery commitments.
 
 ### ESG-11: Focused ear-training practice
 
-- [ ] Record enough per-question information to identify missed intervals or
+- [x] Record enough per-question information to identify missed intervals or
   chord qualities, instead of relying only on cumulative per-mode totals.
-- [ ] Offer an explicit "practice missed types" option; retain Starter/Full sets.
-- [ ] Show understandable recent results without mixing rhythm timing scores
+- [x] Offer an explicit "practice missed types" option; retain Starter/Full sets.
+- [x] Show understandable recent results without mixing rhythm timing scores
   with note/chord answer accuracy.
-- [ ] Keep the data local, migrate old totals safely, and support reset/backup.
+- [x] Keep the data local, migrate old totals safely, and support reset/backup.
 
 ### ESG-12: Rename and update saved views
 

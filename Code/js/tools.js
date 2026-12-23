@@ -167,6 +167,7 @@
     $("transposeResult").textContent = "";
     $("capoResult").textContent = "";
     $("copyTranspose").disabled = true;
+    $("copyCapo").disabled = true;
   }
   function transpose() {
     clearTranspose();
@@ -176,15 +177,39 @@
     $("transposeResult").textContent = result;
     $("capoResult").textContent = M.transpose(result, -capo, $("transposeFlats").checked);
     $("copyTranspose").disabled = false;
+    $("copyCapo").disabled = false;
+  }
+  function liveTranspose() {
+    const capo = $("capoFret").valueAsNumber;
+    if (!Number.isInteger(capo) || capo < 0 || capo > 12) {
+      clearTranspose();
+      return;
+    }
+    try {
+      const shift = Number($("transposeTo").value) - Number($("transposeFrom").value);
+      const result = M.transpose($("transposeText").value, shift, $("transposeFlats").checked);
+      $("transposeResult").textContent = result;
+      $("capoResult").textContent = M.transpose(result, -capo, $("transposeFlats").checked);
+      $("copyTranspose").disabled = false;
+      $("copyCapo").disabled = false;
+    } catch {
+      clearTranspose();
+    }
   }
   S.listen($("transposeRun"), "click", transpose);
-  for (const id of ["transposeText", "capoFret"]) S.listen($(id), "input", clearTranspose);
-  for (const id of ["transposeFrom", "transposeTo", "transposeFlats"]) S.listen($(id), "change", clearTranspose);
+  for (const id of ["transposeText", "capoFret"]) S.listen($(id), "input", liveTranspose);
+  for (const id of ["transposeFrom", "transposeTo", "transposeFlats"]) S.listen($(id), "change", liveTranspose);
   S.listen($("copyTranspose"), "click", async () => {
     if (!$("transposeResult").textContent) throw new Error("Transpose a progression before copying.");
     if (!navigator.clipboard) throw new Error("Clipboard access is unavailable here. Select the result and copy it manually.");
     await navigator.clipboard.writeText($("transposeResult").textContent);
-    S.notify("Transposed chords copied.");
+    S.notify("Sounding chords copied.");
+  });
+  S.listen($("copyCapo"), "click", async () => {
+    if (!$("capoResult").textContent) throw new Error("Transpose a progression before copying capo shapes.");
+    if (!navigator.clipboard) throw new Error("Clipboard access is unavailable here. Select the result and copy it manually.");
+    await navigator.clipboard.writeText($("capoResult").textContent);
+    S.notify("Capo shapes copied.");
   });
 
   let circleBase = 0;
@@ -272,6 +297,8 @@
   let progressionIndex = 0;
   let nextChord = 0;
   let progressionRequest = 0;
+  let progressionDirty = false;
+  let previousProgression = null;
   const progressionFlashes = new Set();
 
   function stopProgression(message = "Progression stopped.") {
@@ -302,17 +329,23 @@
   function renderProgression() {
     $("progressionSlots").replaceChildren(...progression.slots.map((chord, index) => {
       const card = S.element("div", undefined, "progression-slot");
+      const head = S.element("div", undefined, "slot-head");
+      const selectId = `progressionSlot${index + 1}`;
+      const label = S.element("label", `CHORD ${String(index + 1).padStart(2, "0")}`);
+      label.htmlFor = selectId;
       const remove = S.element("button", "x", "slot-remove");
       remove.type = "button";
       remove.disabled = progression.slots.length === 1;
       remove.setAttribute("aria-label", `Remove progression chord ${index + 1}`);
       S.listen(remove, "click", () => {
         if (progressionPlaying) stopProgression("Progression edited. Start again to hear it.");
+        progressionDirty = true;
         progression.slots.splice(index, 1);
         renderProgression();
       });
-      const label = S.element("label", `CHORD ${String(index + 1).padStart(2, "0")}`, "field");
+      head.append(label, remove);
       const select = document.createElement("select");
+      select.id = selectId;
       const pool = chordPool();
       if (!pool.some(item => item.root === chord.root && item.quality === chord.quality)) {
         pool.push({ ...chord, name: M.noteName(chord.root) + M.definition(M.chords, chord.quality).symbol, roman: "Custom" });
@@ -320,18 +353,28 @@
       S.options(select, pool.map(item => ({ value: `${item.root}:${item.quality}`, label: `${item.roman} / ${item.name}` })), `${chord.root}:${chord.quality}`);
       S.listen(select, "change", () => {
         if (progressionPlaying) stopProgression("Progression edited. Start again to hear it.");
+        progressionDirty = true;
         const [root, quality] = select.value.split(":");
         progression.slots[index] = { root: Number(root), quality };
         saveProgression();
       });
-      label.append(select);
-      card.append(remove, label);
+      card.append(head, select);
       return card;
     }));
     saveProgression();
   }
-  function presetProgression() {
-    stopProgression("Four beats per chord. Changing mode or starting idea rebuilds the loop; changing key transposes it.");
+  function presetProgression(previousMode = progression.mode, previousPreset = progression.preset) {
+    if (progressionDirty) {
+      previousProgression = {
+        mode: previousMode,
+        preset: previousPreset,
+        slots: structuredClone(progression.slots)
+      };
+      $("undoProgression").hidden = false;
+    }
+    stopProgression(progressionDirty
+      ? "Preset loaded. Use Undo change to restore your previous chords."
+      : "Four beats per chord. Changing mode or starting idea rebuilds the loop; changing key transposes it.");
     const diatonic = M.diatonic(progression.root, progression.mode);
     const pattern = progression.preset === "pop" ? (progression.mode === "major" ? [0, 4, 5, 3] : [0, 5, 2, 6])
       : progression.preset === "jazz" ? [1, 4, 0] : [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4];
@@ -343,6 +386,7 @@
         quality: progression.mode === "minor" && index !== 4 ? "min7" : "dom7"
       };
     });
+    progressionDirty = false;
     renderProgression();
   }
 
@@ -360,9 +404,11 @@
     renderProgression();
   });
   for (const id of ["progressionMode", "progressionPreset"]) S.listen($(id), "change", () => {
+    const previousMode = progression.mode;
+    const previousPreset = progression.preset;
     progression.mode = $("progressionMode").value;
     progression.preset = $("progressionPreset").value;
-    presetProgression();
+    presetProgression(previousMode, previousPreset);
   });
   S.listen($("progressionTempo"), "change", () => {
     progression.tempo = S.number($("progressionTempo"), "Progression tempo", 40, 240);
@@ -376,8 +422,23 @@
   });
   S.listen($("addProgressionChord"), "click", () => {
     if (progressionPlaying) stopProgression("Progression edited. Start again to hear it.");
+    progressionDirty = true;
     progression.slots.push(M.diatonic(progression.root, progression.mode)[0]);
     renderProgression();
+  });
+  S.listen($("undoProgression"), "click", () => {
+    if (!previousProgression) return;
+    if (progressionPlaying) stopProgression("Progression restored. Start again to hear it.");
+    progression.mode = previousProgression.mode;
+    progression.preset = previousProgression.preset;
+    progression.slots = structuredClone(previousProgression.slots);
+    $("progressionMode").value = progression.mode;
+    $("progressionPreset").value = progression.preset;
+    previousProgression = null;
+    progressionDirty = true;
+    $("undoProgression").hidden = true;
+    renderProgression();
+    S.notify("Previous progression restored.");
   });
 
   function scheduleProgression() {
@@ -448,6 +509,19 @@
       requestAnimationFrame(() => $("finderNotes").closest(".card").scrollIntoView({ block: "center" }));
     }
   };
+  for (const button of document.querySelectorAll("[data-tool-jump]")) {
+    S.listen(button, "click", () => {
+      const heading = $(button.dataset.toolJump);
+      const card = heading.closest(".card") || heading;
+      const sidebar = document.querySelector(".sidebar");
+      const stickyOffset = sidebar && getComputedStyle(sidebar).position === "sticky"
+        ? sidebar.offsetHeight : 0;
+      const top = card.getBoundingClientRect().top + window.scrollY - stickyOffset - 16;
+      window.scrollTo({ top: Math.max(0, top), behavior: "auto" });
+      heading.focus({ preventScroll: true });
+    });
+  }
+
   renderTuner();
   transpose();
   renderCircle();

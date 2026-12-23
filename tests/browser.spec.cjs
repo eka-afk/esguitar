@@ -437,6 +437,14 @@ test("fretboard: all range choices, rotation, labels and root emphasis", async (
   await page.locator("#btnRotate").click();
   await expect(page.locator("#btnRotate")).toHaveAttribute("aria-pressed", "true");
   await page.locator("#btnFit").click();
+  await expect(page.locator("#btnFit")).not.toHaveAttribute("aria-pressed");
+  await expect(page.locator("#btnFit")).not.toHaveClass(/\bactive\b/);
+  const helpAboveBoard = await page.evaluate(() => {
+    const help = document.getElementById("boardHelp").getBoundingClientRect();
+    const board = document.getElementById("board").getBoundingClientRect();
+    return help.bottom <= board.top + 1;
+  });
+  expect(helpAboveBoard).toBe(true);
   const dimensions = await page.locator("#board").evaluate(board => {
     const table = board.querySelector("table").getBoundingClientRect();
     return { visual: table.width, available: board.clientWidth, overflow: board.scrollWidth - board.clientWidth };
@@ -451,8 +459,22 @@ test("fretboard: all range choices, rotation, labels and root emphasis", async (
   await expect(page.locator("#board .note-badge.is-root").first()).toBeVisible();
   await page.locator("#btnLabelNames").click();
   await expect(page.locator('#board .note-badge[data-pc="0"]').first()).toHaveText("C");
+  await page.locator("#explorerType").selectOption("scale");
+  await page.locator("#explorerDef").selectOption("dorian");
+  await page.locator("#rootNote").selectOption("2");
+  await page.locator("#viewInLibrary").click({ noWaitAfter: true });
+  await expect(page.locator('[data-page="chords"]')).toBeVisible();
+  await expect(page.locator("#harmonyTitle")).toHaveText("D Dorian");
+  await go(page, "fretboard");
+  await page.locator("#explorerType").selectOption("chord");
+  await page.locator("#explorerDef").selectOption("maj7");
+  await page.locator("#rootNote").selectOption("0");
+  await page.locator("#viewInLibrary").click({ noWaitAfter: true });
+  await expect(page.locator("#harmonyTitle")).toHaveText("Cmaj7");
+  await go(page, "fretboard");
   await page.locator("#btnClearExplorer").click();
   await expect(page.locator("#explorerType")).toHaveValue("none");
+  await expect(page.locator("#viewInLibrary")).toBeHidden();
 });
 
 test("fretboard: each color editor, note-order button and drag handle", async ({ page }) => {
@@ -741,6 +763,8 @@ test("practice: tap tempo, timer start/pause/resume/reset/completion and persist
   await expect(page.locator("#timerBadge")).toBeHidden();
   await page.locator("#timerReset").click();
   await expect(page.locator("#timerDisplay")).toHaveText("01:00");
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#clearPracticeHistory").click();
 });
 
 test("practice: every exercise, applying/saving targets, validation and reset isolation", async ({ page }) => {
@@ -842,9 +866,15 @@ test("training: both difficulty sets, all interval/chord/note answers and wrong-
     await expect(page.locator("#trainingFeedback")).toContainText("Not quite.");
     await expect(page.locator("#trainingAnswers .answer-correct")).toHaveCount(1);
   }
+  await page.locator("#practiceMissed").click();
+  await expect(page.locator("#practiceMissed")).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#practiceMissed").click();
+  await expect(page.locator("#practiceMissed")).toHaveAttribute("aria-pressed", "false");
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#resetTraining").click();
   await reload(page);
   await page.locator("#trainingMode").selectOption("note");
-  await expect(page.locator("#trainingScore")).toHaveText("12 correct / 13 answered");
+  await expect(page.locator("#trainingScore")).toHaveText("0 correct / 0 answered");
 });
 
 test("training: every tuning and difficulty in the fretboard quiz", async ({ page }) => {
@@ -897,6 +927,35 @@ test("training: rhythm count-in, partial taps, keyboard taps, scoring, replay an
   await page.clock.runFor(8000);
   await go(page, "training");
   await expect(page.locator("#rhythmTap")).toBeDisabled();
+});
+
+test("tools: jump links scroll to and focus each tool without changing route or stopping playback", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await go(page, "tools");
+  await page.locator("#progressionPlay").click();
+  await expect(page.locator("#progressionPlay")).toHaveText("Stop progression");
+  const jumps = [
+    ["jumpTuner", "tunerHeading"],
+    ["jumpTransposer", "transposerHeading"],
+    ["jumpCircle", "circleHeading"],
+    ["jumpFinder", "finderHeading"],
+    ["jumpProgression", "progressionHeading"]
+  ];
+  for (const [buttonId, headingId] of jumps) {
+    await page.locator(`#${buttonId}`).click();
+    await expect(page).toHaveURL(/#tools$/);
+    await expect(page.locator(`#${headingId}`)).toBeFocused();
+    await expect(page.locator("#studioToast")).toBeHidden();
+    const visible = await page.locator(`#${headingId}`).evaluate(heading => {
+      const sidebar = document.querySelector(".sidebar");
+      const topLimit = sidebar && getComputedStyle(sidebar).position === "sticky"
+        ? sidebar.getBoundingClientRect().bottom : 0;
+      return heading.getBoundingClientRect().top >= topLimit - 1;
+    });
+    expect(visible, `${headingId} visible below sticky navigation`).toBe(true);
+  }
+  await expect(page.locator("#progressionPlay")).toHaveText("Stop progression");
+  await page.locator("#progressionPlay").click();
 });
 
 test("tools: every tuning, tuner target and reference-tone button with calibration", async ({ page }) => {
@@ -1029,10 +1088,18 @@ test("tools: transposition, every capo fret, flats, slash chords, copy and inval
   });
   await page.locator("#copyTranspose").click();
   expect(await page.evaluate(() => __copiedChords)).toBe("D/A | Em7, Gmaj7");
+  await page.locator("#copyCapo").click();
+  expect(await page.evaluate(() => __copiedChords)).toBe("B/Gb | Dbm7, Emaj7");
   await page.locator("#transposeTo").selectOption("5");
-  await expect(page.locator("#copyTranspose")).toBeDisabled();
-  await expect(page.locator("#transposeResult")).toBeEmpty();
+  await expect(page.locator("#copyTranspose")).toBeEnabled();
+  await expect(page.locator("#copyCapo")).toBeEnabled();
+  await expect(page.locator("#transposeResult")).toHaveText("F/C | Gm7, Bbmaj7");
+  await expect(page.locator("#capoResult")).toHaveText("D/A | Em7, Gmaj7");
   await page.locator("#transposeText").fill("Cbanana");
+  await expect(page.locator("#transposeResult")).toBeEmpty();
+  await expect(page.locator("#capoResult")).toBeEmpty();
+  await expect(page.locator("#copyTranspose")).toBeDisabled();
+  await expect(page.locator("#copyCapo")).toBeDisabled();
   await page.locator("#transposeRun").click();
   await errorMessage(page, "Unsupported chord");
   await expect(page.locator("#transposeResult")).toBeEmpty();
@@ -1112,6 +1179,14 @@ test("tools: every progression preset/mode/key, editing, persistence and playbac
   await page.locator("#addProgressionChord").click();
   await expect(page.locator("#progressionSlots select")).toHaveCount(5);
   await page.locator("#progressionSlots select").first().selectOption("0:dom7");
+  await page.locator("#progressionPreset").selectOption("jazz");
+  await expect(page.locator("#progressionSlots select")).toHaveCount(3);
+  await expect(page.locator("#undoProgression")).toBeVisible();
+  await page.locator("#undoProgression").click();
+  await expect(page.locator("#progressionPreset")).toHaveValue("pop");
+  await expect(page.locator("#progressionSlots select")).toHaveCount(5);
+  await expect(page.locator("#progressionSlots select").first()).toHaveValue("0:dom7");
+  await expect(page.locator("#undoProgression")).toBeHidden();
   while (await page.locator("#progressionSlots select").count() > 1) {
     await page.locator("#progressionSlots .slot-remove").last().click();
   }
@@ -1152,11 +1227,16 @@ test("care: every guide, search result and saved checklist action", async ({ pag
   await page.locator("#careSearch").fill("");
   for (let index = 0; index < 4; index++) {
     await page.locator("#careChecklist button").nth(index).click();
-    await expect(page.locator("#careChecklist button").nth(index)).toBeDisabled();
+    await expect(page.locator("#careChecklist button").nth(index)).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#careChecklist button").nth(index)).toHaveText("Done today (undo)");
   }
   await reload(page);
-  await expect(page.locator("#careChecklist button:disabled")).toHaveCount(4);
+  await expect(page.locator('#careChecklist button[aria-pressed="true"]')).toHaveCount(4);
   await expect(page.locator("#careChecklist")).toContainText("last done");
+  await page.locator("#careChecklist button").first().click();
+  await expect(page.locator("#careChecklist button").first()).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator("#careChecklist button").first()).toHaveText("Mark done");
+  await expect(page.locator('#careChecklist button[aria-pressed="true"]')).toHaveCount(3);
 });
 
 test("storage: corrupt settings and failed saves are reported without false success", async ({ page }) => {
@@ -1171,6 +1251,14 @@ test("storage: corrupt settings and failed saves are reported without false succ
   await page.locator("#saveView").click();
   await errorMessage(page, "could not be saved");
   await expect(page.locator("#savedViews option")).toHaveCount(1);
+  await page.locator("#exportData").click();
+  await expect(page.locator("#studioToast")).toContainText("Saved data exported.");
+  await page.locator("#importData").click();
+  await page.locator("#importFile").setInputFiles({
+    name: "es-guitar-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ app: "ES Guitar", version: 1, values: {} }))
+  });
 });
 
 for (const width of [320, 375, 768, 1024, 1440]) {

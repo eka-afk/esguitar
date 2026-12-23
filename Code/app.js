@@ -257,6 +257,9 @@
     b.type = "button";
     b.className = "note-badge";
     b.dataset.pc = pc;
+    b.dataset.stringIndex = String(stringIndex);
+    b.dataset.fret = String(fret);
+    b.tabIndex = -1;
 
     // Create unique ID for this specific note position
     const noteId = `s${stringIndex}_f${fret}`;
@@ -266,9 +269,42 @@
       const midi = STRINGS[stringIndex].midi + fret;
       const interval = currentRoot === null ? "" :
         ` | ${Music.intervalName(Music.mod(pc - currentRoot), explorerDefinition())} from ${Music.noteName(currentRoot)}`;
+      const tunerSettings = Studio.store.read("esguitar.tuner.v1", { reference: 440 }, value =>
+        value && Number.isInteger(value.reference) && value.reference >= 430 && value.reference <= 450);
       document.getElementById("noteInfo").textContent =
-        `${Music.midiName(midi)} | string ${stringIndex + 1}, fret ${fret} | ${Music.frequency(midi).toFixed(1)} Hz${interval}`;
+        `${Music.midiName(midi)} | string ${stringIndex + 1}, fret ${fret} | ${Music.frequency(midi, tunerSettings.reference).toFixed(1)} Hz${interval}`;
       if (soundEnabled) await Studio.audio.playNotes([midi], { group: "fretboard" });
+    });
+    b.addEventListener("focus", () => {
+      board.querySelectorAll(".note-badge").forEach(note => { note.tabIndex = -1; });
+      b.tabIndex = 0;
+    });
+    b.addEventListener("keydown", event => {
+      const directions = {
+        ArrowLeft: [0, -1],
+        ArrowRight: [0, 1],
+        ArrowUp: [-1, 0],
+        ArrowDown: [1, 0]
+      };
+      if (!directions[event.key]) return;
+      event.preventDefault();
+      let row = Number(b.dataset.stringIndex);
+      let fret = Number(b.dataset.fret);
+      const [rowStep, fretStep] = directions[event.key];
+      while (row >= 0 && row < STRINGS.length && fret >= fretStart && fret <= fretEnd) {
+        row += rowStep;
+        fret += fretStep;
+        const target = [...board.querySelectorAll(".note-badge")]
+          .find(note => Number(note.dataset.stringIndex) === row && Number(note.dataset.fret) === fret);
+        if (target) {
+          target.focus();
+          return;
+        }
+        if (rowStep === 0) {
+          if (fretStep < 0 && fret < 0) break;
+          if (fretStep > 0 && fret > 24) break;
+        }
+      }
     });
     if (selectMode) {
       let pointerType = "mouse";
@@ -399,6 +435,8 @@
     layout.className = "fretboard-layout";
     layout.appendChild(table);
     board.appendChild(layout);
+    const firstNote = board.querySelector(".note-badge");
+    if (firstNote) firstNote.tabIndex = 0;
     fitBoard();
   }
 
@@ -482,8 +520,7 @@
     return ("#" + f(0) + f(8) + f(4)).toUpperCase();
   }
 
-  // Circle of fifths order (pitch classes) and the set of natural notes.
-  const CIRCLE5 = [0, 7, 2, 9, 4, 11, 6, 1, 8, 3, 10, 5]; // C G D A E B F# C# G# D# A# F
+  // The set of natural notes.
   const NATURALS = new Set([0, 2, 4, 5, 7, 9, 11]);
 
   // Each sharp shares the hue of the natural it is derived from (C# -> C, D# -> D, ...).
@@ -491,9 +528,6 @@
   const NAT_ORDER = [0, 7, 2, 9, 4, 11, 5]; // naturals by circle of fifths: C G D A E B F
   const NAT_HUE = {};
   NAT_ORDER.forEach((pc, i) => { NAT_HUE[pc] = Math.round(i * 360 / 7); });
-
-  const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
-  const MINOR_STEPS = [0, 2, 3, 5, 7, 8, 10];
 
   // Scales and modes, as semitone offsets from the root.
   const SCALES = Music.scales;
@@ -572,32 +606,6 @@
   // Pitch classes for a set of semitone steps rooted at rootPc.
   function stepsToSet(rootPc, steps) {
     return new Set(steps.map(s => (rootPc + s) % 12));
-  }
-
-  function slug(name) {
-    return name.toLowerCase()
-      .replace(/#/g, "sharp")
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-|-$/g, "");
-  }
-  function toJson() { return JSON.stringify(notes, null, 2); }
-  function toCss() {
-    return ":root {\n" + notes.map(n => "  --note-" + slug(n.name) + ": " + n.color + ";").join("\n") + "\n}";
-  }
-
-  function toast(msg) {
-    const t = document.createElement("div");
-    t.textContent = msg;
-    t.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#2b3255;color:#fff;padding:10px 18px;border-radius:10px;border:1px solid #3a4270;z-index:9999;font:14px system-ui;";
-    document.body.appendChild(t);
-    setTimeout(() => { t.style.transition = "opacity .4s"; t.style.opacity = "0"; setTimeout(() => t.remove(), 400); }, 1200);
-  }
-  function copy(text) {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(text).then(() => toast("Copied!"), () => toast("Copy failed"));
-    } else {
-      toast("Clipboard not available");
-    }
   }
 
   function setActive(btn) {
@@ -875,6 +883,8 @@
     const identify = document.getElementById("identifySelected");
     identify.hidden = !selectMode;
     identify.disabled = pitches.length < 3;
+    const viewInLibrary = document.getElementById("viewInLibrary");
+    viewInLibrary.hidden = selectMode || !explorerDefinition();
   }
 
   const presetKey = "esguitar.views.v1";
@@ -924,6 +934,11 @@
     Studio.tools.findFromNotes(pitches);
     Studio.navigate("tools");
   });
+  Studio.listen(document.getElementById("viewInLibrary"), "click", () => {
+    const type = explorerType.value;
+    if (type !== "scale" && type !== "chord") return;
+    Studio.chords.show(Number(rootSel.value), explorerDef.value, type);
+  });
   Studio.listen(document.getElementById("saveView"), "click", () => {
     const name = document.getElementById("presetName").value.trim();
     if (!name) throw new Error("Give this view a name before saving.");
@@ -935,7 +950,7 @@
       view: "fit", rotated: boardRotated, active: activeColor, wood: settings.board,
       colors: structuredClone(notes), select: selectMode, selected: [...selectedNotes],
       currentRoot, set: currentSet === null ? null : [...currentSet], showInactive: showInactiveNotes,
-      button: document.querySelector(".colorbtn.active")?.id || ""
+      button: document.querySelector('[data-page="fretboard"] .colorbtn.active')?.id || ""
     };
     const next = [...presets, view];
     if (Studio.store.write(presetKey, next)) {

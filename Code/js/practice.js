@@ -157,6 +157,14 @@
       S.notify("Practice tempos saved.");
     }
   });
+  S.listen($("clearPracticeHistory"), "click", () => {
+    if (!sessions.length) return;
+    if (!globalThis.confirm("Clear all saved timed practice sessions?")) return;
+    sessions = [];
+    S.store.write(sessionKey, sessions);
+    renderHistory();
+    S.notify("Practice history cleared.");
+  });
 
   const timerKey = "esguitar.timer.v1";
   let timer = S.store.read(timerKey, { remaining: 900000, end: null, minutes: 15 }, value =>
@@ -164,6 +172,29 @@
     Number.isInteger(value.minutes) && value.minutes >= 1 && value.minutes <= 180 &&
     (value.end === null || Number.isFinite(value.end) && value.end > 0));
   $("timerMinutes").value = timer.minutes;
+
+  const sessionKey = "esguitar.sessions.v1";
+  let sessions = S.store.read(sessionKey, [], value => Array.isArray(value) && value.every(item =>
+    item && typeof item.id === "string" && Number.isFinite(item.completedAt) &&
+    typeof item.exercise === "string" && Number.isInteger(item.minutes) &&
+    Number.isInteger(item.tempo)));
+
+  function renderHistory() {
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const thisWeek = sessions.filter(item => item.completedAt >= weekAgo).length;
+    $("practiceHistorySummary").textContent = sessions.length
+      ? `${thisWeek} timed session${thisWeek === 1 ? "" : "s"} completed in the last 7 days. Timed sessions are not proof of minutes played.`
+      : "Completed timed sessions will appear here.";
+    $("practiceHistory").replaceChildren(...sessions.slice(0, 10).map(item => {
+      const exercise = exercises.find(entry => entry.id === item.exercise);
+      const row = S.element("article", undefined, "practice-history-row");
+      const title = S.element("strong", exercise?.name || "Practice session");
+      const date = new Date(item.completedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+      const detail = S.element("span", `${item.minutes} min / ${item.tempo} BPM / ${date}`, "small-note");
+      row.append(title, detail);
+      return row;
+    }));
+  }
 
   function timeLeft() { return timer.end === null ? timer.remaining : Math.max(0, timer.end - Date.now()); }
   function updateTimer() {
@@ -182,6 +213,13 @@
       timer.remaining = 0;
       S.store.write(timerKey, timer);
       $("timerStatus").textContent = "Session complete. Take a short break and notice one thing you improved.";
+      const lastCompletion = sessions[0]?.completedAt || 0;
+      if (Date.now() - lastCompletion > 5000) {
+        sessions = [{ id: `${Date.now()}-${Math.random().toString(36).slice(2)}`, completedAt: Date.now(),
+          exercise: saved.exercise, minutes: timer.minutes, tempo } , ...sessions].slice(0, 100);
+        S.store.write(sessionKey, sessions);
+        renderHistory();
+      }
       updateTimer();
     }
   }
@@ -236,6 +274,7 @@
   setTempo(tempo);
   dots();
   showExercise();
+  renderHistory();
   updateTimer();
   setInterval(updateTimer, 250);
 })();
