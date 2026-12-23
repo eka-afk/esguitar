@@ -549,8 +549,7 @@ footer {
 /* fretboard */
 .fretboard-head {
   display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: flex-start;
   flex-wrap: wrap;
   gap: 10px;
